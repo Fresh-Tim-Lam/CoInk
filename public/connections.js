@@ -93,6 +93,7 @@ function connectionCenter(){
    }
    const label=team&&p.slot?team.display(p):p.name
    const details=row(p.host?'monitor':'tablet',label+(p.self?' · 当前':''),info,control)
+   if(p.position)details.querySelector('small').textContent=p.document+' · 第 '+p.position+' 页 · '+info
    if(!team||!p.slot)continue
    const line=make('div',null,'peerIdentity')
    const state=p.follow?' · 跟随中':p.share?' · 共享中':''
@@ -106,7 +107,14 @@ function connectionCenter(){
     },'followPeer')
     follow.dataset.peer=p.id
     icon(follow,active?'x':'scan-eye')
-    details.append(follow)
+    const modes=make('div',null,'followModes')
+    modes.append(follow)
+    if(!active&&p.pageId){
+     const across=button('跨页跟随',async()=>{await team.follow(p.id,true);dialog.close()},'acrossPeer')
+     across.dataset.peer=p.id
+     modes.append(across)
+    }
+    details.append(modes)
     const tile=details.previousElementSibling
     const avatar=button('',()=>follow.click(),'participantIcon')
     avatar.title=(active?'退出跟随':'跟随')+' · '+label

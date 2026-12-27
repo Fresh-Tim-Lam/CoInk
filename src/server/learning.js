@@ -9,7 +9,7 @@ const receipts=require('./receipts')
 const {boardConversation,sourceMessage}=require('./conversation')
 const {changeManuscripts,clientCourse}=require('./manuscripts')
 const now=()=>new Date().toISOString()
-module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,broadcast,peers,state,manage,room})=>{
+module.exports=({book,dir,page,current,views,save,snapshot,regionSnapshot,thumbnail,broadcast,peers,state,manage,room})=>{
  const db=book.learning??={active:'main',courses:[{id:'main',name:'我的画板',messages:[],answers:[],submissions:[]}]}
  const agents=c=>[...new Set([...(c.agents||[]),...c.messages.map(m=>m.agent||'Codex'),...c.submissions.map(s=>s.agent||'Codex')])]
  // Keep the implicit route of notebooks created before generic participants.
@@ -42,10 +42,10 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
   if(db.active===c.id)broadcast({type:'listeners',sessionId:c.id,listeners:wake.listenersFor(c)})
  }
  const wake=require('./wake')({book,dir,files,agents,mode,digest,publish,state,bridge,presence})
- const manager=pageManager({book,current,thumbnail,digest})
+ const manager=pageManager({book,views,thumbnail,digest})
  const lineage=p=>p.copiedFrom?{copiedFrom:p.copiedFrom,sourceItemIds:p.sourceItemIds}:{}
- function region(c,m){
-  const pg=current(),a=c.anchors?.find(a=>a.id===m.anchorId&&a.pageId===pg.id)
+ function region(c,m,w){
+  const pg=current(w),a=c.anchors?.find(a=>a.id===m.anchorId&&a.pageId===pg.id)
   check(a,'请先回到锚点所在页')
   const sources=anchors.adjacent(c,a.id).filter(a=>a.kind==='message')
   const png=regionSnapshot(pg,a.points)
@@ -59,12 +59,12 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
   const hash=createHash('sha256').update(JSON.stringify(area)).update(png).digest('hex')
   return {png,hash}
  }
- function attachments(c,m){
+ function attachments(c,m,w){
   const references=anchors.references(c,m.references)
   const areas=anchors.linkedAreas(c,references,m.linkedRegions)
   const full=m.pageId!==undefined
   check(!m.textOnly||!full&&!areas.length&&!m.anchorId,'纯文字消息不能同时附带画板或选区')
-  check(!full||m.pageId===current().id,'页面已切换，请重新发送')
+  check(!full||m.pageId===current(w).id,'页面已切换，请重新发送')
   check(full||m.textOnly===true||areas.length,'未选择附件，请重新发送')
   check(!m.anchorId||full&&!references.length,'请分别发送手动圈选和文字引用')
   const linked=areas.map(({area,matches,hash},i)=>{
@@ -80,9 +80,10 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
   const c=course(db.active)
   const respond=body=>w.send(JSON.stringify({type:'result',request:m.request,...body}))
   function remember(){
-   const target=c.answers.find(a=>a.id===current().answer)||c
-   target.lastPage=current().id
-   c.lastOpened=current().id
+   views.remember(w)
+   const target=c.answers.find(a=>a.id===current(w).answer)||c
+   target.lastPage=current(w).id
+   c.lastOpened=current(w).id
   }
   if(m.action==='switch'||m.action==='create'){
    remember()
@@ -99,20 +100,24 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
    publish();state();return respond({ok:true})
   }
   check(m.sessionId===c.id,'工作区已切换，请重试')
+  if(m.originId&&['pageChange','transform','anchor','request','art','directQuestion','quote','open','openSource','locate'].includes(m.action)){
+   check(m.originId===current(w).id&&m.originRevision===(current(w).revision||0),'页面已变化，请在当前页重试')
+  }
   const answer=key=>{const a=c.answers.find(a=>a.id===key);check(a&&!a.deletedAt,'手稿已移至回收站或不存在');return a}
   switch(m.action){
    case 'manuscript':{
+    if(m.op==='trash')check(!peers().some(p=>p.live&&m.ids?.includes(current(p).answer)),'还有人正在书写，请抬笔后再移除')
     changeManuscripts(book,c,m)
     publish();state();break
    }
-   case 'directQuestion':return respond(manage(w,{...m,...attachments(c,m)}))
+   case 'directQuestion':return respond(manage(w,{...m,...attachments(c,m,w)}))
    case 'anchor':{
-    const result=anchors.connect(c,current(),m,key=>sourceMessage(book,c,key))
+    const result=anchors.connect(c,current(w),m,key=>sourceMessage(book,c,key))
     publish()
     return respond(result)
    }
    case 'transform':{
-    const result=anchors.transform(c,current(),m,w)
+    const result=anchors.transform(c,current(w),m,w)
     if(result.moved.length)publish();else save()
     state()
     return respond(result)
@@ -120,13 +125,13 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
    case 'openSource':{
     const idx=book.pages.findIndex(p=>p.id===m.pageId&&(p.course||'main')===c.id)
     check(idx>=0,'该页已在回收站中')
-    remember();book.index=idx;save();state();break
+    remember();views.open(w,book.pages[idx]);save();state(w);break
    }
    case 'locate':{
     const a=c.anchors?.find(x=>x.id===m.id&&x.kind==='ink')
     const i=book.pages.findIndex(p=>p.id===a?.pageId&&(p.course||'main')===c.id)
     check(i>=0,'页面在回收站中，请先恢复')
-    remember();book.index=i;save();state();break
+    remember();views.open(w,book.pages[i]);save();state(w);break
    }
    case 'region':{
     if(m.referenceId){
@@ -134,7 +139,7 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
      const {png,hash}=captureLinked(c,link.area)
      return respond({hash,png:png.toString('base64')})
     }
-    const r=region(c,m)
+    const r=region(c,m,w)
     return respond({...r,png:r.png.toString('base64')})
    }
    case 'renameWorkspace':
@@ -142,16 +147,18 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
     c.name=m.name.trim();publish();break
    case 'inkSource':{
     const pg=book.pages.find(p=>p.id===m.id&&!p.answer&&(p.course||'main')===c.id)
-    check(current().answer&&pg,'找不到自由画板页')
+    check(current(w).answer&&pg,'找不到自由画板页')
     return respond({...sizeOf(pg),items:visibleItems(pg),hash:digest(pg)})
    }
-   case 'pages':return respond(manager.list(c,m))
+   case 'pages':return respond(manager.list(c,m,current(w)))
    case 'pageChange':
-    if(m.op==='save'&&m.id===current().id){
-     const {width,height}=sizeOf(current())
-     if(width!==m.width||height!==m.height)check(!peers().some(p=>p.live?.page===m.id),'还有笔迹正在同步，请等双方抬笔后再调整。')
+    if(['save','trash','import'].includes(m.op)){
+     const id=m.op==='import'?m.pageId:m.id
+     const pg=views.lookup(id)
+     if(pg&&(m.op!=='save'||sizeOf(pg).width!==m.width||sizeOf(pg).height!==m.height))
+      check(!peers().some(p=>p.live?.page===id),'还有笔迹正在同步，请等双方抬笔后再调整。')
     }
-    manager.change(c,m)
+    manager.change(c,m,w)
     publish()
     state();break
    case 'connections':return respond({...manage(w,m),agents:agentInfo(c).map(a=>({...a,wake:wake.info(c,a.name,w.host)})),course:c.name,sessionId:c.id})
@@ -169,19 +176,19 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
     publish();break
    }
    case 'art':{
-    check(m.pageId===current().id,'页面已切换')
-    setArt(current(),m.drawingId,m.withdrawn)
+    check(m.pageId===current(w).id,'页面已切换')
+    setArt(current(w),m.drawingId,m.withdrawn)
     save();state();break
    }
    case 'request':{
     check(valid(m.text,1500)&&agents(c).includes(m.agent)&&mode(c,m.agent)!=='paused','请选择可用 Agent 并填写说明')
     const old=c.submissions.find(s=>s.batch===m.request)
     if(old)return respond({submissionId:old.submissionId})
-    const {references,linked}=attachments(c,m)
-    const pg=m.pageId===undefined?null:current()
+    const {references,linked}=attachments(c,m,w)
+    const pg=m.pageId===undefined?null:current(w)
     const parent=m.replyTo&&c.messages.find(x=>x.id===m.replyTo&&(x.agent||'Codex')===m.agent)
     check(!m.replyTo||parent&&!m.anchorId,'请检查追问的原文与接收人')
-    const crop=m.anchorId?region(c,m):null
+    const crop=m.anchorId?region(c,m,w):null
     check(!crop||crop.hash===m.hash,'关联或笔迹已变化，请重新预览')
     const submissionId=id(),png=submissionId+'-1.png'
     const sub={submissionId,batch:m.request,sessionId:c.id,agent:m.agent,userComment:m.text,status:'pending',createdAt:now(),
@@ -189,12 +196,12 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
     if(pg){
      const a=crop?crop.sources[0]:c.answers.find(a=>a.id===pg.answer)
      Object.assign(sub,{pageRequest:true,answerId:pg.answer,sourceMessageId:a?.sourceMessageId,sourceBlockId:a?.sourceBlockId,sourceRange:a?.sourceRange,
-      quotedMarkdown:a?.quotedMarkdown||'自由画板',quotedLatex:a?.quotedLatex||'',pages:[{id:pg.id,...lineage(pg),number:1,file:png}]})
+      quotedMarkdown:a?.quotedMarkdown||'自由画板',quotedLatex:a?.quotedLatex||'',pages:[{id:pg.id,revision:pg.revision||0,...lineage(pg),number:1,file:png}]})
     }else if(!linked.length)sub.textOnly=true
     if(linked.length){
      sub.regionCount=linked.length
      for(const {area,number,png} of linked){
-      sub.pages.push({id:area.pageId,number,region:area,file:submissionId+'-'+number+'.png',
+      sub.pages.push({id:area.pageId,revision:views.lookup(area.pageId).revision||0,number,region:area,file:submissionId+'-'+number+'.png',
        width:png.readUInt32BE(16),height:png.readUInt32BE(20)})
      }
     }
@@ -251,16 +258,17 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
      c.answers.push(a)
      book.pages.push(blank(c,a.id))
     }
-    book.index=book.pages.findIndex(p=>p.answer===a.id&&(p.course||'main')===c.id)
+    views.open(w,book.pages.find(p=>p.answer===a.id&&(p.course||'main')===c.id))
     publish();state();break
    }
    case 'open':{
     remember()
-    const prev=(m.answer?answer(m.answer):c).lastPage
+    const doc=m.answer?answer(m.answer):c
+    const prev=w.bookmarks.get(c.id+'/'+(m.answer||''))||doc.lastPage
     const match=p=>(p.course||'main')===c.id&&(p.answer||'')===m.answer
     let idx=book.pages.findIndex(p=>match(p)&&p.id===prev)
     if(idx<0)idx=book.pages.findIndex(match)
-    check(idx>=0,'未找到手稿');book.index=idx;save();state();break
+    check(idx>=0,'未找到手稿');views.open(w,book.pages[idx]);save();state(w);break
    }
    case 'star':answer(m.answer).star=!!m.star;publish();break
    case 'preview':{
@@ -286,7 +294,7 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
       check(agents(c).includes(agent)&&mode(c,agent)!=='paused','请选已加入且未暂停的 Agent')
       return {agent,submissionId,batch:m.request,sessionId:c.id,answerId:a.id,sourceMessageId:a.sourceMessageId,sourceBlockId:a.sourceBlockId,sourceRange:a.sourceRange,
        quotedMarkdown:a.quotedMarkdown,quotedLatex:a.quotedLatex,userComment:r.comment,status:'pending',createdAt:now(),
-       pages:ps.map((p,i)=>({id:p.id,...lineage(p),number:i+1,file:submissionId+'-'+(i+1)+'.png'}))}
+       pages:ps.map((p,i)=>({id:p.id,revision:p.revision||0,...lineage(p),number:i+1,file:submissionId+'-'+(i+1)+'.png'}))}
      })
      for(const s of rows)pages(answer(s.answerId)).forEach((p,i)=>fs.writeFileSync(path.join(files,s.pages[i].file),snapshot(p),{flag:'wx'}))
      wake.prepare(c,rows,w)
@@ -340,8 +348,11 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
   }
   if(['board','draw','withdraw','point'].includes(m.action)){
    check(agents(c).includes(agent),'请先用 join 加入工作区')
-   const pg=current()
-   check(db.active===c.id&&(!m.pageId||pg.id===m.pageId),'当前画板已切换，请在目标页重新读取 board')
+   const key=m.pageId||sub?.pages[0]?.id
+   const pg=key?views.lookup(key):current()
+   check(db.active===c.id&&pg&&(sub||pg===current()||peers().some(p=>current(p)===pg)),'当前画板已切换，请在目标页重新读取 board')
+   const version=sub?.pages.find(p=>p.id===pg.id)?.revision
+   check([m.revision,version].every(v=>v===undefined||v===(pg.revision||0)),'画板版本已变化，请重新读取 board')
    if(m.action==='point'){
     check(pg.id===m.pageId&&policy==='draw','请核对画板编号和创作权限')
     return room.point(agent,pg,m)

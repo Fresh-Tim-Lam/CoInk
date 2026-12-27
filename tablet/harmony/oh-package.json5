@@ -1,0 +1,7 @@
+{
+  "modelVersion": "6.1.0",
+  "name": "coink",
+  "version": "1.0.0",
+  "description": "CoInk 手写协作",
+  "dependencies": {}
+}

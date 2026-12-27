@@ -126,7 +126,11 @@ function publishPreview(){
 function online(n){
  el('statusText').textContent=(internetClient?'外网 · ':'')+(n>1?n+' 台同步中':'已连接')
 }
-let indices=[]
+let indices=[],pageIds=[]
+function resumePage(){
+ if(page)return page.id
+ return history.state?.coinkPage
+}
 const classroom=startClassroom()
 const team=window.createPresence?.()
 const center=connectionCenter()
@@ -141,7 +145,7 @@ const passwordGate=startPasswordGate(password=>connect(password))
 function connect(password){
  ws=new WebSocket((internetClient?'wss://':'ws://')+location.host)
  ws.onopen=()=>{
-  raw({type:'hello',ink:2,...team?.hello(),key:location.hash.slice(1),ticket:reconnectTicket,password,name:center.name})
+  raw({type:'hello',ink:2,pages:1,pageId:resumePage(),...team?.hello(),key:location.hash.slice(1),ticket:reconnectTicket,password,name:center.name})
   password=undefined
  }
  ws.onclose=e=>{
@@ -191,7 +195,7 @@ function connect(password){
   }
   if(m.type==='presence'){online(m.online);return}
   if(m.type==='preview'){
-   if(m.page&&page?.id!==m.page)return
+   if(m.page&&page?.id!==m.page||m.revision!==undefined&&m.revision!==(page?.revision||0))return
    const old=remote[m.by]
    if(!m.from)remote[m.by]=m.s
    else if(old?.id===m.s.id&&old.p.length===m.from)old.p.push(...m.s.p)
@@ -204,8 +208,8 @@ function connect(password){
   if(m.type==='add'||m.type==='remove'){
    const previewed=m.type==='add'&&remote[m.by]?.id===m.s.id
    if(previewed)delete remote[m.by]
-   if(m.by===inkId&&m.op)pending=pending.filter(op=>op.op!==m.op)
-   if(page?.id!==m.page)return
+   if(m.by===inkId&&m.op){pending=pending.filter(op=>op.op!==m.op);if(!pending.length)team?.checkPage()}
+   if(page?.id!==m.page||m.revision!==undefined&&m.revision!==(page?.revision||0))return
    const previous=page.items
    if(inkId){
     confirmed=mergeInk(confirmed,m)
@@ -238,11 +242,14 @@ function connect(password){
     fingers.clear();gesture=touchTool=deferredTool=null
     rubbing=null;stroke=null;pointer=null;drag=null;remote={}
     tapStart=null;team?.reset()
-    zoom=1;dx=dy=0
-    if(view?.revision===revision)({zoom,dx,dy}=view)
+    if(!team?.changing)zoom=1
+    dx=dy=0
+    if(view?.revision===revision&&!team?.changing)({zoom,dx,dy}=view)
     layout()
    }
    ready=true;page=m.page;index=m.index;busy=m.busy
+   pageIds=m.pageIds||[]
+   if(history.state?.coinkPage!==page.id)try{history.replaceState({...history.state,coinkPage:page.id},'')}catch{}
    confirmed=page.items.slice()
    if(pending.length){
     const saved=pending.length
@@ -263,7 +270,7 @@ function connect(password){
    el('prev').disabled=position<=0;el('next').disabled=position===indices.length-1
    el('chatPage').textContent=(page.answer?classroom.manuscriptName(page.answer):'自由画板')+' · '+(page.name||'第 '+(position+1)+' 页')
    classroom.update(indices.length);center.update();navigatorPages.update();lasso.redraw();anchors.update()
-   syncDraft();classroom.showBusy(busy)
+   syncDraft();classroom.showBusy(busy);team?.pageReady()
   }
   if(m.type==='add'||m.type==='remove')refreshSelection()
   paint()
@@ -386,7 +393,12 @@ click('stylus',()=>{
  refreshFinger()
  toast($('#stylus span').textContent+'，双指移动或缩放')
 })
-click('prev',()=>send({type:'goto',index:indices[indices.indexOf(index)-1]}));click('next',()=>send({type:'goto',index:indices[indices.indexOf(index)+1]}));click('add',()=>send({type:'new'}))
+function turnPage(step){
+ if(pointer!=null||pending.length)return toast('请等当前笔迹保存后再翻页')
+ const pos=indices.indexOf(index)+step
+ send(step?{type:'goto',target:pageIds[pos],index:indices[pos]}:{type:'new'})
+}
+click('prev',()=>turnPage(-1));click('next',()=>turnPage(1));click('add',()=>turnPage(0))
 const tools=['pen','eraser','text','hand','lasso','laser']
 function select(t){
  if(t==='laser'&&el('laser').hidden)return

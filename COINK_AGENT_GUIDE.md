@@ -77,7 +77,7 @@ node agent.js reply --session main --agent "设计搭档" --to <提交编号> --
 |---|---|
 | 领取一份未读提交 | `node agent.js next --agent "设计搭档"` |
 | 只核对画板 | `board` 返回同页 requests，不改变提交状态 |
-| 读取指定提交的画板并确认接收 | `board --to <提交编号>`，先核对当前页属于该提交 |
+| 读取指定提交的画板并确认接收 | `board --to <提交编号>`，默认读取该提交的第一张原稿页，可用 `--page` 指定其中一页 |
 | 直接在会话中答复 | `reply --to <提交编号> --text "回答"` 或 `push --to <提交编号> --text "回答"` |
 | 以一组新图形完成一次作答 | `draw --page <页编号> --to <提交编号> --file <图形文件>`，中间草图不要传 --to |
 | 已经在 CoInk 里发过答案 | `resolve --id <提交编号> --message <消息编号>`，只关联同一会话、提交之后、尚未关联的助理消息 |
@@ -95,11 +95,11 @@ node agent.js reply --session main --agent "设计搭档" --to <提交编号> --
 ~~~powershell
 node agent.js board --session main --agent "设计搭档"
 node agent.js point --session main --agent "设计搭档" --page <pageId> --revision <revision> --x 380 --y 240
-node agent.js draw --session main --agent "设计搭档" --page <pageId> --file examples/agent-drawing.json --key figure-001
+node agent.js draw --session main --agent "设计搭档" --page <pageId> --revision <revision> --file examples/agent-drawing.json --key figure-001
 node agent.js withdraw --session main --agent "设计搭档" --page <pageId> --id <drawingId>
 ~~~
 
-先读取 board 并看图。获取当前 pageId、宽高、引用和已有创作。CLI 返回 PNG 路径，可用 --out 指定新文件。接到手稿请求时核对 pages[].id，当前页已切换就先请用户打开目标页。画板可能在提交后被修改。落笔前重新核对空白位置和尺寸。
+先读取 board 并看图。获取当前 pageId、宽高、引用和已有创作。CLI 返回 PNG 路径，可用 --out 指定新文件。多人协作时每台设备可以停在不同页。无参 board 读取最近主动打开的默认页。接到手稿请求时按 pages[].id 使用 `board --to <提交编号> --page <pageId>` 定位并确认接收。单独查看多人正在浏览的某一页用 `board --page <pageId>`。画板可能在提交后被修改。落笔前重新核对空白位置和尺寸。
 
 需要指给用户看时，用 point。先读 board 获取当前页的 pageId 和 revision，使用画板坐标，不需要换算成屏幕像素。CLI 的 --file 可提供包含 pageId、revision 和 points 的 JSON 文件。MCP 的 coink_point 和 HTTP 的 point 接收同样的字段。points 为 1 至 32 个页内 [x,y] 坐标，一个点显示光圈，多个点显示短暂轨迹。仅「可创作」的已加入 Agent 可以指示。recipients 是转发的客户端数，用户可能隐藏了指针。指示不会修改手稿，也不算领取或答复请求。
 

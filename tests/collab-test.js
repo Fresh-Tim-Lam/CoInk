@@ -111,6 +111,8 @@ async function api(action,args={}){
   const cliGroup=run('draw','--agent',agent,'--page',pageId,'--file','examples/agent-drawing.json')
   assert.equal(run('withdraw','--agent',agent,'--page',pageId,'--id',cliGroup.drawingId).withdrawn,true)
   await host.click('#add')
+  await host.waitForFunction(id=>page.id!==id,pageId)
+  await require('./visit')(guest,host)
   await guest.waitForFunction(id=>page.id!==id,pageId)
   await assert.rejects(api('draw',{...request,key:'late'}),/切换/)
   await host.click('#status');await host.click('#devices')

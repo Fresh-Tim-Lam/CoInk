@@ -140,20 +140,36 @@ function createPresence(){
   if(!done)frame=requestAnimationFrame(chase)
   else finishView()
  }
+ let across=false,changing=false
+ function checkPage(){
+  if(!watching||!across||changing||!ready||pending.length||pointer!=null||gesture||fingers.size)return
+  const p=people.get(watching)
+  if(!p?.pageId||p.pageId===page?.id)return
+  changing=true
+  classroom.call('device',{op:'followPage',id:p.id,pageId:p.pageId}).catch(e=>{
+   if(people.get(watching)?.pageId===p.pageId){leave(true);toast(e.message)}
+  }).finally(()=>{changing=false;checkPage()})
+ }
  function resume(){
+  if(watching&&across)queueMicrotask(checkPage)
   if(!frame&&watching&&target&&!fingers.size&&pointer==null)frame=requestAnimationFrame(chase)
  }
  function updateBar(){
   const p=people.get(watching||paused)
   bar.hidden=!p
   if(!p)return
-  el('followMode').textContent=watching?'跟随中':'回到跟随'
+  const elsewhere=p.pageId&&p.pageId!==page?.id
+  el('followMode').textContent=!watching?'回到跟随':elsewhere?p.document+' · 第 '+p.position+' 页':'跟随中'
+  el('followAcross').hidden=!watching||!p.pageId
+  el('followAcross').setAttribute('aria-pressed',String(across))
+  el('followAcross').title=across?'关闭跨页跟随':'自动跟随对方翻页'
+  el('followAcross').lastChild.textContent=elsewhere&&!across?'跟过去':'跨页'
   el('followName').textContent=display(p)
   bar.classList.toggle('paused',!watching)
   el('toggleFollow').title=watching?'暂停跟随，自由浏览':'回到跟随'
  }
- async function follow(id){
-  await classroom.call('device',{op:'follow',id})
+ async function follow(id,cross=false){
+  await classroom.call('device',{op:'follow',id,across:cross})
  }
  function leave(remember){
   const old=watching
@@ -163,7 +179,8 @@ function createPresence(){
   if(old&&ready)follow(null).catch(e=>toast(e.message))
  }
  function browse(){if(watching)leave(true)}
- click('toggleFollow',()=>watching?browse():follow(paused).catch(e=>toast(e.message)))
+ click('toggleFollow',()=>watching?browse():follow(paused,across).catch(e=>toast(e.message)))
+ click('followAcross',()=>follow(watching,!across).catch(e=>toast(e.message)))
  click('endFollow',()=>leave(false))
  function roster(rows){
   for(const key of marks.keys()){
@@ -177,14 +194,17 @@ function createPresence(){
   if(!me)return
   if(role!==me.role){role=me.role;save('role',role)}
   if(me.follow!==watching){
-   if(watching&&!me.follow)toast('对方已停止共享视角')
-   stopCamera();watching=me.follow;paused=null
+   paused=watching&&!me.follow&&people.get(watching)?.share?watching:null
+   if(watching&&!me.follow&&!paused)toast('对方已停止共享视角')
+   stopCamera();watching=me.follow
   }
+  if(watching)across=!!me.across
+  if(people.get(watching)?.pageId!==page?.id)stopCamera()
   const old=people.get(paused)
   if(!old?.share||old.follow)paused=null
   watchers=rows.some(p=>p.follow===inkId)
   if(watchers&&!cameraTimer)publish()
-  updateBar()
+  updateBar();checkPage()
   if(el('connections').open)center.refresh()
  }
  function receive(m){
@@ -203,13 +223,15 @@ function createPresence(){
  function reset(){
   clearTimeout(cueTimer);cueTimer=null;samples=[];newPath=false
   clear();stopCamera();drawing=false
-  paused=watching=null;updateBar()
+  updateBar()
   el('lightTrails').setAttribute('viewBox','0 0 '+canvas.width+' '+canvas.height)
  }
  function disconnect(){
-  watchers=false;people.clear();me=null;reset()
+  watchers=changing=across=false;paused=watching=null;people.clear();me=null;reset()
  }
- return {view,receive,reset,disconnect,resume,browse,follow,display,colorOf,roles,cue,
+ return {view,receive,reset,disconnect,resume,browse,follow,display,colorOf,roles,cue,checkPage,
+  pageReady(){updateBar();checkPage()},
+  get changing(){return changing},
   hello:()=>({coop:1,role}),
   start(p){drawing=true;cue(p,true,true)},
   move(p){cue(p,true)},

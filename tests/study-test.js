@@ -99,6 +99,7 @@ async function ready(){
  await eq.click()
  await b.click('#separate')
  await b.waitForSelector('#question:visible')
+ await require('./visit')(a,b)
  await a.waitForSelector('#question:visible')
  const answer=await b.evaluate(()=>page.answer)
  const draw=async()=>{
@@ -116,6 +117,7 @@ async function ready(){
  await a.screenshot({path:'screenshots/collaboration.png'})
  await a.click('#lectures')
  await b.click('#add');await b.waitForFunction(()=>indices.length===2&&page.items.length===0)
+ await require('./visit')(a,b)
  await a.waitForFunction(()=>indices.length===2)
  await a.click('#lectures')
  assert.equal(await a.inputValue('#chatInput'),'')

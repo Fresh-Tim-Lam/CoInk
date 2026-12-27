@@ -73,7 +73,7 @@ function startClassroom(){
   return new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>{requests.delete(request);reject(Error('尚未收到确认，请重试'))},18000)
    requests.set(request,m=>{clearTimeout(timer);requests.delete(request);m.error?reject(Error(m.error)):resolve(m)})
-   raw({type:'study',action,request,sessionId:course.id,...fields})
+   raw({type:'study',action,request,sessionId:course.id,originId:page?.id,originRevision:page?.revision||0,...fields})
   })
  }
  function updateBadge(){

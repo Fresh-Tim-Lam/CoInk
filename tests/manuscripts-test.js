@@ -64,6 +64,8 @@ async function run(){
   const quote=()=>host.evaluate(async ref=>{await classroom.call('quote',ref);return page.answer},ref)
   const first=await quote()
   await host.click('#add')
+  await host.waitForFunction(()=>indices.length===2)
+  await require('./visit')(guest,host)
   await guest.waitForFunction(()=>indices.length===2)
   const last=(await agent('board')).pageId
   await host.waitForFunction(id=>page.id===id,last)
@@ -101,6 +103,8 @@ async function run(){
   await guest.waitForFunction(()=>classroom.workspace().pairs.length===1)
   await host.click('#recordTrash')
   await host.click('.manuscript .quoteAll')
+  await host.waitForFunction(id=>page.id===id,last)
+  await require('./visit')(guest,host)
   await guest.waitForFunction(id=>page.id===id&&page.items.length>0&&indices.length===2,last)
   await quote()
   await host.fill('#search','几何推导')

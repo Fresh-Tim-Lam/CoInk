@@ -6,6 +6,7 @@ function arg(k){let i=args.indexOf('--'+k);return i<0?undefined:args[i+1]}
 const print=data=>console.log(JSON.stringify(data))
 async function main(){
  const opts={pageId:arg('page'),agent:arg('agent'),after:arg('after'),role:arg('role'),session:arg('session')||'main',id:arg('to')||arg('id'),messageId:arg('message'),timeout:arg('timeout'),key:arg('key')}
+ if(arg('revision')!==undefined)opts.revision=Number(arg('revision'))
  if(args.includes('--queued')){
   if(!['take','reply'].includes(action)||!opts.id||!process.env.CODEX_THREAD_ID)throw Error('请在收到通知的 Codex 原会话中按编号领取或回复')
   const port=Number(arg('coink-port')||process.env.COINK_PORT||4786)
@@ -38,7 +39,7 @@ async function main(){
  if(action==='draw'){
   const body=JSON.parse(fs.readFileSync(arg('file')||0,'utf8').replace(/^\uFEFF/,''))
   opts.shapes=body.shapes;opts.label=body.label
-  opts.pageId??=body.pageId;opts.key??=body.key
+  opts.pageId??=body.pageId;opts.key??=body.key;opts.revision??=body.revision
  }
  if(action==='import'){
   const messages=JSON.parse(fs.readFileSync(arg('file'),'utf8').replace(/^\uFEFF/,''))

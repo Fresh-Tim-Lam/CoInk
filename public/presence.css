@@ -29,6 +29,13 @@
 #followBar:not(.paused) button:hover{background:#ffffff20}
 #followBar.paused{background:white;color:var(--green)}
 #endFollow i{width:16px}
+#followAcross{gap:4px;font-size:12px;color:inherit}
+#followAcross i{width:15px}
+#followBar #followAcross[aria-pressed=true]{background:#e2fff2;color:#126456}
+.followModes{display:flex;flex-wrap:wrap;gap:4px}
+.participant .followModes .acrossPeer{background:var(--wash)}
+#followMode{max-width:32cqw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+@container(max-width:440px){#followName{max-width:17cqw}#followBar button{gap:3px;padding:0 5px}}
 #laser.active{background:#fce8df;color:#ae411d}
 .participant button.participantIcon{padding:0;min-width:32px;box-shadow:inset 0 0 0 1px #c3dcd2}
 @container(max-width:655px){.selectingInk #laser{display:none}}
@@ -56,5 +63,5 @@
 .peerIdentity span:before{display:inline-block;content:'';width:8px;height:8px;background:currentColor;border-radius:50%;margin-right:5px}
 .peerIdentity .speaker:before{border-radius:2px;transform:rotate(45deg)}
 .peerIdentity .viewer:before{border:2px solid currentColor;background:none;box-sizing:border-box}
-.participant .followPeer{margin-top:5px;min-height:32px;gap:4px;font-weight:600;color:var(--green);background:var(--active)}
-.participant .followPeer i{width:15px;height:15px}
+.participant :is(.followPeer,.acrossPeer){margin-top:5px;min-height:32px;gap:4px;font-weight:600;color:var(--green);background:var(--active)}
+.participant :is(.followPeer,.acrossPeer) i{width:15px;height:15px}

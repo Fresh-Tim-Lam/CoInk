@@ -16,7 +16,8 @@ if(!fs.existsSync(file)&&fs.existsSync(legacy)){
  fs.copyFileSync(legacy,file,fs.constants.COPYFILE_EXCL)
 }
 let book=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):{pages:[page()],index:0}
-const current=()=>book.pages[book.index]
+const views=require('./views')(book)
+const {current}=views
 function snapshot(pg,scale=1){
  const {width,height}=sizeOf(pg)
  const canvas=createCanvas(Math.ceil(width*scale),Math.ceil(height*scale)),ctx=canvas.getContext('2d')
@@ -102,24 +103,37 @@ const access=require('./remote')({
  changed(){state()}
 })
 const peers=()=>[...wss.clients].filter(w=>w.ok&&w.readyState===1)
-const room=require('./presence')(peers,current)
+const room=require('./presence')(peers,current,views.location)
 room.pageChanged(current())
 function broadcast(data,except){const str=JSON.stringify(data);for(let w of peers())if(w!==except)w.send(str)}
-function stateData(){return {type:'state',internet:access.open(),page:current(),index:book.index,count:book.pages.length,indices:book.pages.flatMap((p,i)=>(p.course||'main')===study.active()&&p.answer===current().answer?[i]:[]),busy,online:peers().length}}
-function state(){
- const pg=current()
- for(const w of peers())if(w.live&&(w.live.page!==pg.id||w.live.revision!==(pg.revision||0)))w.live=null
- room.pageChanged(pg)
- broadcast(stateData())
+function sendState(w){
+ const pg=current(w)
+ const indices=book.pages.flatMap((p,i)=>(p.course||'main')===study.active()&&p.answer===pg.answer?[i]:[])
+ const changed=w.lastPage!==pg.id||w.lastRevision!==(pg.revision||0)
+ if(w.live&&(w.live.page!==pg.id||w.live.revision!==(pg.revision||0))){
+  w.live=null;broadcast({type:'end',by:w.id},w)
+ }
+ w.send(JSON.stringify({type:'state',internet:access.open(),page:pg,index:book.pages.indexOf(pg),count:book.pages.length,
+  indices,pageIds:indices.map(i=>book.pages[i].id),busy,online:peers().length}))
+ w.lastPage=pg.id;w.lastRevision=pg.revision||0
+ if(changed)for(const p of peers()){
+  if(p!==w&&p.live?.page===pg.id&&p.live.revision===w.lastRevision)w.send(JSON.stringify(p.live))
+ }
+}
+function state(only){
+ room.pageChanged(current())
+ for(const w of peers())if(!only||w===only||!w.personal)sendState(w)
+ room.sync()
+}
+function onPage(pg,data){
+ const msg=JSON.stringify(data)
+ for(const p of peers())if(current(p)===pg)p.send(msg)
 }
 function presence(except){broadcast({type:'presence',online:peers().length},except)}
 function joinBoard(w){
  // Joining never reinitializes another writer's page, zoom or active pen.
  w.send(JSON.stringify(study.studyData()))
- w.send(JSON.stringify(stateData()))
- for(const p of peers())if(p.live?.page===current().id&&p.live.revision===(current().revision||0)){
-  w.send(JSON.stringify(p.live))
- }
+ sendState(w)
  presence(w);room.sync()
 }
 function preview(w,m,s){
@@ -136,12 +150,12 @@ function preview(w,m,s){
  }
  const delta=JSON.stringify(packet)
  let full
- for(const other of peers())if(other!==w){
+ for(const other of peers())if(other!==w&&current(other)===current(w)){
   // Tabs from before the upgrade expect a complete polyline each time.
   other.send(other.inkV2||!from?delta:(full??=JSON.stringify(w.live)))
  }
 }
-const study=require('./learning')({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,broadcast,peers,state,manage,room})
+const study=require('./learning')({book,dir,page,current,views,save,snapshot,regionSnapshot,thumbnail,broadcast,peers,state,manage,room})
 function removeGuest(p){
  p.ok=false
  broadcast({type:'end',by:p.id})
@@ -154,19 +168,27 @@ function refreshInvitations(except){
 function manage(w,m){
  if(m.action==='connections'){
   const clients=peers().map(p=>({
-   id:p.id,self:p===w,...room.profile(p),host:p.host,remote:!!p.remote,name:p.label,since:p.since,
+   id:p.id,self:p===w,...room.profile(p),...views.location(p),host:p.host,remote:!!p.remote,name:p.label,since:p.since,
    canAsk:(w.host||p===w)&&p.quickFor===study.active(),address:w.host&&!p.remote?p.address:undefined
   }))
   return {clients,port,folder:w.host?root:undefined}
  }
  if(m.action==='directQuestion'){
   if(!w.host&&w.quickFor!==study.active())throw Error('请先在电脑的设备管理中允许提问')
-  if(m.pageId!==undefined&&m.pageId!==current().id)throw Error('页面已切换，请重新发送')
+  if(m.pageId!==undefined&&m.pageId!==current(w).id)throw Error('页面已切换，请重新发送')
   if(busy)throw Error('Codex 正在回答，请稍后再试')
   if(typeof m.q!=='string'||!m.q.trim()||m.q.length>1500)throw Error('请输入 1 至 1500 字的问题')
   const parent=m.replyTo&&sourceMessage(book,study.workspace(),m.replyTo)
   if(m.replyTo&&(parent?.kind!=='direct'||parent.role!=='assistant'))throw Error('未找到所引用的独立提问回复')
-  ask(m.pageId===undefined?null:current(),m.q.trim(),parent,m.references,m.linked)
+  ask(m.pageId===undefined?null:current(w),m.q.trim(),parent,m.references,m.linked)
+  return {ok:true}
+ }
+ if(m.op==='followPage'){
+  const lead=peers().find(p=>p.id===w.follow&&p.id===m.id&&p.share&&!p.follow)
+  if(!w.personal||!w.across||!lead||current(lead).id!==m.pageId)throw Error('对方已切页，请稍后再试')
+  if(w.live)throw Error('请先抬笔再跟随')
+  views.remember(w);views.open(w,current(lead),true)
+  sendState(w);room.sync()
   return {ok:true}
  }
  if(m.op==='profile'||m.op==='follow')return room.configure(w,m)
@@ -210,7 +232,6 @@ function manage(w,m){
  }
  throw Error('未知管理操作')
 }
-function commit(){save();state()}
 function chatChanged(){study.publish();state()}
 function ask(pg,q,parent,references=[],linked=[]){
  const work=fs.mkdtempSync(os.tmpdir()+'\\coink-')
@@ -299,10 +320,10 @@ wss.on('connection',(w,req,session)=>{
    }
    w.label=typeof m.name==='string'&&m.name.trim()?m.name.trim().slice(0,36):(w.host?'电脑端':'配对设备')
    w.since=new Date().toISOString()
-   room.join(w,m)
+   views.join(w,m);room.join(w,m)
    w.inkV2=m.ink===2
    w.ok=true;clearTimeout(timeout)
-   w.send(JSON.stringify({type:'hello',host:w.host,coop:1,ticket,loginKind:pairing.kind(session),ink:2,id:w.id}));return joinBoard(w)
+   w.send(JSON.stringify({type:'hello',host:w.host,pages:1,coop:1,ticket,loginKind:pairing.kind(session),ink:2,id:w.id}));return joinBoard(w)
   }
   if(m.type==='cue'||m.type==='camera')return room.receive(w,m)
   if(m.type==='study'){
@@ -312,8 +333,8 @@ wss.on('connection',(w,req,session)=>{
    }catch(e){w.send(JSON.stringify({type:'result',request:m.request,error:e.code?'保存失败，请检查磁盘':e.message}))}
    return
   }
-  let pg=current()
-  if(m.page!==pg.id||(m.revision??0)!==(pg.revision??0))return state()
+  const pg=current(w)
+  if(m.page!==pg.id||(m.revision??0)!==(pg.revision??0))return sendState(w)
   const op=typeof m.op==='string'&&m.op.length<96?m.op:undefined
   let s=m.s
   switch(m.type){
@@ -329,22 +350,32 @@ wss.on('connection',(w,req,session)=>{
     }
     const stored=pg.items.find(a=>a.id===s.id)
     if(!stored){pg.items.push(s);save()}
-    return broadcast({type:'add',s:stored||s,page:pg.id,by:w.id,op})
+    return onPage(pg,{type:'add',s:stored||s,page:pg.id,revision:pg.revision||0,by:w.id,op})
    case 'remove':
     pg.items=pg.items.filter(a=>a.id!==m.id)
-    save();return broadcast({type:'remove',id:m.id,page:pg.id,by:w.id,op})
+    save();return onPage(pg,{type:'remove',id:m.id,page:pg.id,revision:pg.revision||0,by:w.id,op})
    case 'agent':
     if(!w.host||typeof m.text!=='string')return
     pg.chat.push({who:'电脑 Agent',text:m.text,createdAt:new Date().toISOString()});return chatChanged()
-   case 'new':book.index=book.pages.push(blank(study.workspace(),pg.answer))-1;return chatChanged()
-   case 'goto':if(Number.isInteger(m.index)&&book.pages[m.index]&&book.pages[m.index].answer===pg.answer&&(book.pages[m.index].course||'main')===study.active())book.index=m.index;break
+   case 'new':{
+    if(w.live)return sendState(w)
+    const next=blank(study.workspace(),pg.answer)
+    book.pages.push(next);views.open(w,next)
+    return chatChanged()
+   }
+   case 'goto':{
+    const next=w.personal?views.lookup(m.target):Number.isInteger(m.index)&&book.pages[m.index]
+    if(!w.live&&next&&next.answer===pg.answer&&(next.course||'main')===study.active()){
+     views.open(w,next);save();state(w)
+    }else sendState(w)
+    return
+   }
    case 'ask':if(w.host&&!busy&&typeof m.q==='string'&&m.q.trim())ask(pg,m.q.slice(0,1500));return
    case 'note':
     if(typeof m.text==='string'&&m.text.trim())pg.chat.push({who:w.host?'电脑':'平板',text:m.text.slice(0,1500),createdAt:new Date().toISOString()})
     return chatChanged()
    default:return
   }
-  commit()
  })
 })
 server.listen(port,'0.0.0.0',()=>{save();console.log('CoInk  http://127.0.0.1:'+port)})

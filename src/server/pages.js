@@ -25,9 +25,8 @@ function resize(pg,size,c){
  }
  Object.assign(pg,size,{revision:(pg.revision||0)+1})
 }
-function pageManager({book,current,thumbnail,digest}){
- function list(c,m){
-  const pg=current()
+function pageManager({book,thumbnail,digest,views}){
+ function list(c,m,pg){
   const trash=m.section==='trash',free=m.section==='free'
   if(free&&!pg.answer)throw Error('请先打开引用手稿')
   const active=p=>belongs(p,c,pg.answer)
@@ -44,11 +43,11 @@ function pageManager({book,current,thumbnail,digest}){
    }))
   }
  }
- function change(c,m){
-  const pg=current(),group=book.pages.filter(p=>belongs(p,c,pg.answer))
-  if(m.pageId!==pg.id)throw Error('另一台设备已翻页，请重新打开页面管理')
+ function change(c,m,w){
+  const pg=views.current(w),group=book.pages.filter(p=>belongs(p,c,pg.answer))
+  if(m.pageId!==pg.id)throw Error('页面已切换，请重新打开页面管理')
   const target=group.find(p=>p.id===m.id)
-  function go(p){book.index=book.pages.indexOf(p)}
+  function go(p){views.open(w,p)}
   function insert(p,at){
    const i=group[at]?book.pages.indexOf(group[at]):book.pages.indexOf(group.at(-1))+1
    book.pages.splice(i,0,p)
