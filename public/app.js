@@ -128,6 +128,7 @@ function online(n){
 }
 let indices=[]
 const classroom=startClassroom()
+const team=window.createPresence?.()
 const center=connectionCenter()
 const pairing=startPairing()
 const navigatorPages=pageNavigator()
@@ -140,7 +141,7 @@ const passwordGate=startPasswordGate(password=>connect(password))
 function connect(password){
  ws=new WebSocket((internetClient?'wss://':'ws://')+location.host)
  ws.onopen=()=>{
-  raw({type:'hello',ink:2,key:location.hash.slice(1),ticket:reconnectTicket,password,name:center.name})
+  raw({type:'hello',ink:2,...team?.hello(),key:location.hash.slice(1),ticket:reconnectTicket,password,name:center.name})
   password=undefined
  }
  ws.onclose=e=>{
@@ -150,7 +151,7 @@ function connect(password){
   }
   clearTimeout(previewTimer);previewTimer=null;previewId=''
   const wasConnected=ready
-  anchors.disconnect();ready=false;classroom.disconnect();buttons();remote={};paint()
+  anchors.disconnect();ready=false;team?.disconnect();classroom.disconnect();buttons();remote={};paint()
   const stopped=e.code===4003||e.code===4004
   el('status').classList.remove('ok')
   el('statusText').textContent=stopped?'等待连接':'重连中'
@@ -168,7 +169,7 @@ function connect(password){
  }
  ws.onmessage=e=>{
   const m=JSON.parse(e.data)
-  if(classroom.receive(m))return
+  if(classroom.receive(m)||team?.receive(m))return
   if(m.type==='pairChanged'){pairing.refresh();return}
   if(m.type==='quickAccess'){
    quickWorkspace=m.workspace
@@ -180,6 +181,7 @@ function connect(password){
   if(m.type==='hello'){
    reconnects=0
    inkId=m.ink===2?m.id:''
+   el('laser').hidden=!team||m.coop!==1
    loginKind=m.loginKind
    reconnectTicket=m.ticket
    passwordGate.close()
@@ -235,6 +237,7 @@ function connect(password){
     }
     fingers.clear();gesture=touchTool=deferredTool=null
     rubbing=null;stroke=null;pointer=null;drag=null;remote={}
+    tapStart=null;team?.reset()
     zoom=1;dx=dy=0
     if(view?.revision===revision)({zoom,dx,dy}=view)
     layout()
@@ -324,6 +327,7 @@ function applyView(moving){
  sheet.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale('+zoom+')'
  const label=Math.round(zoom*100)+'%'
  if(label!==lastZoomLabel)el('zoom').textContent=lastZoomLabel=label
+ team?.view()
  if(moving)anchors.movePaper(viewport,viewport.x+(viewport.width-canvas.width*k)/2+dx,viewport.y+(viewport.height-canvas.height*k)/2+dy,k)
 }
 function finishView(){
@@ -341,11 +345,13 @@ function layout(){
  fitScale=Math.min(viewport.width/canvas.width,viewport.height/canvas.height)
  sheet.style.width=canvas.width*fitScale+'px';sheet.style.height=canvas.height*fitScale+'px'
  applyView(false)
+ team?.resume()
  anchors.schedule()
 }
 new ResizeObserver(layout).observe(stage)
 function moveView(from,to,f,continuous=false){
  const x=viewport.left+viewport.width/2,y=viewport.top+viewport.height/2
+ if(from.x!==to.x||from.y!==to.y||f!==1&&(from.x!==x||from.y!==y))team?.browse()
  const next=Math.max(.4,Math.min(6,zoom*f))
  dx=to.x-x-(from.x-x-dx)*next/zoom
  dy=to.y-y-(from.y-y-dy)*next/zoom
@@ -357,7 +363,7 @@ function magnify(f){
  const r=stage.getBoundingClientRect(),center={x:r.left+r.width/2,y:r.top+r.height/2}
  moveView(center,center,f)
 }
-click('plus',()=>magnify(1.25));click('minus',()=>magnify(.8));click('zoom',()=>{zoom=1;dx=dy=0;layout()})
+click('plus',()=>magnify(1.25));click('minus',()=>magnify(.8));click('zoom',()=>{team?.browse();zoom=1;dx=dy=0;layout()})
 stage.onwheel=e=>{
  e.preventDefault()
  if(pointer!==null)return
@@ -366,22 +372,24 @@ stage.onwheel=e=>{
  clearTimeout(wheelEnd);wheelEnd=setTimeout(finishView,100)
 }
 click('grid',()=>sheet.className=sheet.className===''?'lines':sheet.className==='lines'?'blank':'')
-let fingerLasso=true
-const useFinger=()=>tool==='lasso'?fingerLasso:fingerInk
+let fingerLasso=true,fingerLaser=true
+const useFinger=()=>tool==='lasso'?fingerLasso:tool==='laser'?fingerLaser:fingerInk
 function refreshFinger(){
  el('stylus').classList.toggle('active',useFinger()&&tool!=='hand')
- $('#stylus span').textContent=tool==='hand'||!useFinger()?'单指移动':tool==='lasso'?'单指圈选':'单指书写'
- $('#stylus i').style.setProperty('--icon',tool==='lasso'&&fingerLasso?'url(/icons/lasso.svg)':'url(/icons/hand.svg)')
+ $('#stylus span').textContent=tool==='hand'||!useFinger()?'单指移动':tool==='lasso'?'单指圈选':tool==='laser'?'单指指示':'单指书写'
+ $('#stylus i').style.setProperty('--icon',tool==='laser'&&fingerLaser?'url(/icons/laser.svg)':tool==='lasso'&&fingerLasso?'url(/icons/lasso.svg)':'url(/icons/hand.svg)')
 }
 click('stylus',()=>{
- if(tool==='lasso')fingerLasso=!fingerLasso
+ if(tool==='laser')fingerLaser=!fingerLaser
+ else if(tool==='lasso')fingerLasso=!fingerLasso
  else fingerInk=!fingerInk
  refreshFinger()
  toast($('#stylus span').textContent+'，双指移动或缩放')
 })
 click('prev',()=>send({type:'goto',index:indices[indices.indexOf(index)-1]}));click('next',()=>send({type:'goto',index:indices[indices.indexOf(index)+1]}));click('add',()=>send({type:'new'}))
-const tools=['pen','eraser','text','hand','lasso']
+const tools=['pen','eraser','text','hand','lasso','laser']
 function select(t){
+ if(t==='laser'&&el('laser').hidden)return
  if(t!=='lasso'){lasso.clear();anchors.resetPins()}
  tool=t;refreshFinger()
  document.body.classList.toggle('selectingInk',t==='lasso')
@@ -445,7 +453,7 @@ window.onkeydown=e=>{
  if(e.target.matches('input,textarea,select')||$('dialog[open]')||e.isComposing)return
  if(e.defaultPrevented)return
  if(e.ctrlKey&&e.key==='z')el(e.shiftKey?'redo':'undo').click()
- else if(!e.ctrlKey&&!e.altKey&&'pethl'.includes(e.key))select(tools['pethl'.indexOf(e.key)])
+ else if(!e.ctrlKey&&!e.altKey&&'pethli'.includes(e.key))select(tools['pethli'.indexOf(e.key)])
 }
 function point(e,r=canvas.getBoundingClientRect()){
  const f=canvas.width/r.width
@@ -545,15 +553,16 @@ function measureGesture(){
 }
 function cancelFingerTool(){
  if(touchTool===null)return
- lasso.cancel()
+ lasso.cancel();team?.end()
  rubbing=touchTool=pointer=stroke=drag=deferredTool=null
  if(ready)send({type:'end'})
  paint(true)
 }
+let tapStart
 // Route touch before the canvas tool sees it. A pen takes priority over a resting palm.
 stage.addEventListener('pointerdown',e=>{
  if(e.pointerType==='pen'){
-  cancelFingerTool();fingers.clear();gesture=null
+  tapStart=null;cancelFingerTool();fingers.clear();gesture=null
  }
  if(e.pointerType!=='touch')return
  e.preventDefault()
@@ -569,6 +578,7 @@ stage.addEventListener('pointerdown',e=>{
   return
  }
  e.stopPropagation()
+ tapStart=fingers.size===1&&e.target===canvas?[e.clientX,e.clientY]:null
  cancelFingerTool()
  stage.setPointerCapture(e.pointerId)
  gesture=measureGesture()
@@ -581,6 +591,7 @@ stage.addEventListener('pointermove',e=>{
  }
  e.stopPropagation()
  const next=measureGesture()
+ if(tapStart&&Math.hypot(next.x-tapStart[0],next.y-tapStart[1])>5)tapStart=null
  if(gesture)moveView(gesture,next,next.d/gesture.d,true)
  gesture=next
 },true)
@@ -594,7 +605,11 @@ function releaseFinger(e){
   if(deferred?.tool==='text')writeText(deferred.points[0])
  }
  gesture=measureGesture()
- if(!gesture)finishView()
+ if(!gesture){
+  finishView()
+  if(tapStart&&page&&e.type==='pointerup'&&Math.hypot(e.clientX-tapStart[0],e.clientY-tapStart[1])<=5)team?.cue(point(e))
+  tapStart=null;team?.resume()
+ }
 }
 for(const name of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(name,releaseFinger,true)
 stage.oncontextmenu=e=>e.preventDefault()
@@ -628,16 +643,19 @@ canvas.onpointerdown=e=>{
  const p=point(e,penRect)
  if(tool==='text')return writeText(p)
  pointer=e.pointerId;canvas.setPointerCapture(pointer)
- if(tool==='hand'){drag=[e.clientX-dx,e.clientY-dy];return}
+ if(tool==='laser'){team.start(p);return}
+ if(tool==='hand'){drag=[e.clientX-dx,e.clientY-dy,e.clientX,e.clientY];return}
  if(tool==='lasso'){lasso.down(p);return}
  if(tool==='eraser'){beginRub(p);return}
+ team?.cue(p)
  lastPenPoint=p;rawThrough=-1
  stroke={type:'pen',id:uid(),p:[p],color,width};advanceInk(stroke)
  clearTimeout(previewTimer);previewTimer=setTimeout(publishPreview,12)
 }
 canvas.onpointermove=e=>{
  if(e.pointerId!==pointer)return
- if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];queueView();return}
+ if(team?.drawing){team.move(point(e,penRect));return}
+ if(drag){team?.browse();dx=e.clientX-drag[0];dy=e.clientY-drag[1];queueView();return}
  if(lasso.active()){lasso.move(point(e));return}
  if(rubbing){rub(point(e));return}
  if(stroke)inkMove(e,false)
@@ -667,8 +685,12 @@ function inkMove(e,rawUpdate){
 }
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
  if(pointer!==e.pointerId)return
- if(drag)finishView()
- pointer=null;drag=null
+ if(drag){
+  finishView()
+  if(e.type==='pointerup'&&Math.hypot(e.clientX-drag[2],e.clientY-drag[3])<=5)team?.cue(point(e))
+ }
+ pointer=null;drag=null;team?.resume()
+ if(team?.drawing){team.end();return}
  if(lasso.active()){if(e.type==='pointerup')lasso.up(point(e));else lasso.cancel();return}
  if(rubbing){
   if(e.type==='pointerup'){rub(point(e));finishRub()}

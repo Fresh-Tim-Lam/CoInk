@@ -1,6 +1,6 @@
 const {createHash}=require('crypto')
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-async function bridge(action,{session='main',agent,after,role,id,to,messageId,pageId,shapes,label,text,key,listen,worker,bound,queued,timeout=90}={}){
+async function bridge(action,{session='main',agent,after,role,id,to,messageId,pageId,revision,points,shapes,label,text,key,listen,worker,bound,queued,timeout=90}={}){
  const until=Date.now()+Number(timeout)*1000
  if(!Number.isFinite(until))throw Error('无效超时')
  const watching=action==='standby'
@@ -17,7 +17,7 @@ async function bridge(action,{session='main',agent,after,role,id,to,messageId,pa
  }
  if(action==='draw'&&!key)key=createHash('sha256').update(JSON.stringify(id||to?[pageId,label,shapes,id??to]:[pageId,label,shapes])).digest('hex')
  if(text&&!key)key=createHash('sha256').update(JSON.stringify([action,id??to,role,text])).digest('hex')
- const body=JSON.stringify({action:action==='wait'?'inbox':action,session,agent,after,role,id,to,messageId,pageId,shapes,label,text,key,listen:watching?Number(timeout)>0:listen,worker,bound,queued,thread})
+ const body=JSON.stringify({action:action==='wait'?'inbox':action,session,agent,after,role,id,to,messageId,pageId,revision,points,shapes,label,text,key,listen:watching?Number(timeout)>0:listen,worker,bound,queued,thread})
  const port=Number(process.env.COINK_PORT||4786)
  let tries=0
  while(true){

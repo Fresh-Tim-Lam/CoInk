@@ -18,6 +18,7 @@ const descriptions={
  reply:'Reply to one assigned submission with Markdown or LaTeX.',
  wait:'Wait for pending requests addressed to this participant, with a timeout in seconds.',
  board:'Get the current board PNG, pageId and associated requests. Supply to = submissionId to acknowledge just that request. Origin top left, x right, y down, use the returned width and height.',
+ point:'Briefly point at up to 32 [x,y] coordinates on the current board. Pass pageId and revision from board. Does not edit or acknowledge any request.',
  draw:'Append one editable group on the specified pageId. Use board first. Set to = submissionId only if this drawing answers that request. Optional key deduplicates retries. Text x,y is a baseline, 26px. Rect and ellipse use a top-left bounding box.',
  withdraw:'Withdraw only your own drawing group using its id and pageId.'
 }
@@ -34,6 +35,7 @@ for(const [action,description] of Object.entries(descriptions)){
  const inputSchema={agent:z.string().optional(),session:z.string().default('main')}
  if(['push','board','draw'].includes(action))inputSchema.to=z.string().min(1).optional()
  if(action==='resolve')Object.assign(inputSchema,{id:z.string().min(1),messageId:z.string().min(1).optional()})
+ if(action==='point')Object.assign(inputSchema,{pageId:z.string(),revision:z.number().int().nonnegative(),points:z.array(z.tuple([z.number(),z.number()])).min(1).max(32)})
  if(action==='draw')Object.assign(inputSchema,{pageId:z.string(),key:z.string().optional(),label:z.string().optional(),shapes:z.array(shape).min(1).max(100)})
  if(action==='withdraw')Object.assign(inputSchema,{pageId:z.string(),id:z.string()})
  if(action==='history')inputSchema.after=z.string().optional()

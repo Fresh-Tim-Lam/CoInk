@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/connections.css">
 <link rel="stylesheet" href="/pages.css">
 <link rel="stylesheet" href="/anchors.css">
+<link rel="stylesheet" href="/presence.css">
 </head>
 <body>
 <header>
@@ -108,11 +109,15 @@
   </aside>
 <main>
 <div id="question" hidden><button id="backToBoard" title="返回自由画板" data-i="arrow-left"></button><div id="prompt"></div><button id="origin" title="定位原文" data-i="link"><span id="refNumber"></span></button><button id="collapse" data-i="chevrons-up" title="折叠引用"></button><button id="submit" class="primary">发送手稿</button></div>
-<div id="stage"><div id="sheet"><canvas aria-label="手写画板" width="1600" height="1100"></canvas></div></div>
+<div id="stage"><div id="sheet"><canvas aria-label="手写画板" width="1600" height="1100"></canvas><svg id="lightTrails" aria-hidden="true" preserveAspectRatio="none" width="0" height="0"></svg></div><div id="pointerLayer" aria-hidden="true"></div></div>
+<div id="followBar" hidden>
+ <button id="toggleFollow" data-i="scan-eye"><span id="followMode"></span><b id="followName"></b></button>
+ <button id="endFollow" data-i="x" title="退出跟随"></button>
+</div>
 <nav aria-label="书写工具">
 <button id="pen" data-i="pen-line" title="书写 (P)" class="active"></button><button id="eraser" data-i="eraser" title="橡皮擦 (E)"></button>
 
-<button id="lasso" data-i="lasso" title="选取笔 · 圈选、移动与关联 (L)">选取笔</button><button id="text" data-i="type" title="添加文字 (T)"></button><button id="hand" data-i="hand" title="拖动画纸 (H)"></button>
+<button id="lasso" data-i="lasso" title="选取笔 · 圈选、移动与关联 (L)">选取笔</button><button id="text" data-i="type" title="添加文字 (T)"></button><button id="hand" data-i="hand" title="拖动画纸 (H)"></button><button id="laser" hidden data-i="laser" title="激光笔 · 临时指示，不留笔迹 (I)"></button>
 <em></em><div id="colors"></div><button id="size" title="笔粗"><span></span></button>
 <div id="anchorGuide" aria-label="选取并关联" role="group">
  <button id="pickMessage" title="拖选一段会话，或点公式" data-i="text-select"><span>划选会话</span></button>
@@ -358,4 +363,4 @@
 </dialog>
 <dialog id="anchorsDialog" aria-labelledby="anchorsTitle"><button id="closeAnchors" data-i="x" title="关闭"></button><h2 id="anchorsTitle">锚点与关联</h2><div id="anchorsContent"></div></dialog>
 <div role="status" id="toast" hidden></div>
-<script src="/draw.js"></script><script src="/math.js"></script><script src="/md.js"></script><script src="/clean.js"></script><script src="/study.js"></script><script src="/connections.js"></script><script src="/pages.js"></script><script src="/selection.js"></script><script src="/lasso.js"></script><script src="/motion.js"></script><script src="/anchors.js"></script><script src="/pairing.js"></script><script src="/app.js"></script></body></html>
+<script src="/draw.js"></script><script src="/math.js"></script><script src="/md.js"></script><script src="/clean.js"></script><script src="/study.js"></script><script src="/connections.js"></script><script src="/pages.js"></script><script src="/selection.js"></script><script src="/lasso.js"></script><script src="/motion.js"></script><script src="/anchors.js"></script><script src="/pairing.js"></script><script src="/presence.js"></script><script src="/app.js"></script></body></html>

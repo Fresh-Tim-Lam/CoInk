@@ -152,7 +152,11 @@ async function ready(){
  const mcp=new Client({name:'coink-test',version:'1.0.0'})
  await mcp.connect(new StdioClientTransport({command:process.execPath,args:['mcp.js'],env}))
  try{
-  assert.deepEqual((await mcp.listTools()).tools.map(t=>t.name).sort(),['board','draw','history','inbox','join','listen','next','push','read','reply','resolve','standby','status','take','wait','withdraw'].map(n=>'coink_'+n))
+  assert.deepEqual((await mcp.listTools()).tools.map(t=>t.name).sort(),['board','draw','history','inbox','join','listen','next','point','push','read','reply','resolve','standby','status','take','wait','withdraw'].map(n=>'coink_'+n))
+  const board=await a.evaluate(()=>({pageId:page.id,revision:page.revision||0}))
+  const pulse=await mcp.callTool({name:'coink_point',arguments:{...board,points:[[75,96]]}})
+  assert.equal(pulse.isError,undefined)
+  await a.waitForSelector('.cue.agent span')
   const msg=await mcp.callTool({name:'coink_read',arguments:{id}})
   assert.equal(msg.content.filter(x=>x.type==='image').length,2)
   assert.equal(msg.content[1].data,fs.readFileSync(read.pages[0].path,'base64'))

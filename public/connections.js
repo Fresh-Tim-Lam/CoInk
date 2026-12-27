@@ -29,6 +29,7 @@ function connectionCenter(){
   r.append(tile,details)
   if(control)r.append(control)
   list.append(r)
+  return details
  }
  async function change(action,fields){
   await classroom.call(action,fields)
@@ -40,7 +41,35 @@ function connectionCenter(){
   await change('device',{op:kick?'kick':'rotate',id})
   report('配对已更新。可在「连接平板」查看新地址或更改固定密码。')
  }
+ function presenceSettings(me){
+  const box=make('section',null,'myPresence')
+  const picker=make('div',null,'rolePicker'),options=make('div',null,'options')
+  const configure=(role,share)=>change('device',{op:'profile',role,share})
+  for(const role of ['speaker','writer','viewer']){
+   const b=button(team.roles[role],()=>configure(role,me.share))
+   b.dataset.role=role
+   b.setAttribute('aria-pressed',String(me.role===role))
+   picker.append(b)
+  }
+  function option(id,label,value,fn){
+   const input=make('input'),line=make('label')
+   input.type='checkbox';input.id=id;input.checked=value
+   input.onchange=async()=>{
+    input.disabled=true
+    try{await fn(input.checked)}catch(e){input.checked=value;report(e.message)}
+    finally{input.disabled=false}
+   }
+   line.append(input,label);options.append(line)
+  }
+  option('shareView','允许跟随我',me.share,on=>configure(me.role,on))
+  option('sendTaps','共享落笔和轻点',team.broadcast,on=>team.toggle('tap',on))
+  option('seePointers','显示他人指针',team.visible,on=>team.toggle('pointers',on))
+  box.append(make('h3','我的角色'),picker,options,make('p',me.follow?'跟随期间暂停分享自己的视角。角色只用于标识。':'角色只作标识。允许跟随仅对本次连接生效，对方保留自己的缩放比例。'))
+  list.append(box)
+ }
  function devices(data){
+  const me=data.clients.find(p=>p.self)
+  if(team&&me?.slot)presenceSettings(me)
   list.append(make('h3','浏览器连接 · '+data.clients.length))
   for(const p of data.clients){
    const info=[p.host?'电脑端':p.remote?'外网平板':'局域网平板',p.address,stamp(p.since)+' 接入'].filter(Boolean).join(' · ')
@@ -62,7 +91,28 @@ function connectionCenter(){
     allow.setAttribute('aria-pressed',String(p.canAsk))
     control.append(allow,button('断开',()=>disconnect(p.id,p.remote),'danger'))
    }
-   row(p.host?'monitor':'tablet',p.name+(p.self?' · 当前':''),info,control)
+   const label=team&&p.slot?team.display(p):p.name
+   const details=row(p.host?'monitor':'tablet',label+(p.self?' · 当前':''),info,control)
+   if(!team||!p.slot)continue
+   const line=make('div',null,'peerIdentity')
+   const state=p.follow?' · 跟随中':p.share?' · 共享中':''
+   const badge=make('span',team.roles[p.role]+state,p.role)
+   badge.style.setProperty('--accent',team.colorOf(p))
+   line.append(details.firstChild,badge);details.prepend(line)
+   if(!p.self&&p.share&&!p.follow){
+    const active=me?.follow===p.id
+    const follow=button(active?'退出跟随':'跟随',async()=>{
+     await team.follow(active?null:p.id);dialog.close()
+    },'followPeer')
+    follow.dataset.peer=p.id
+    icon(follow,active?'x':'scan-eye')
+    details.append(follow)
+    const tile=details.previousElementSibling
+    const avatar=button('',()=>follow.click(),'participantIcon')
+    avatar.title=(active?'退出跟随':'跟随')+' · '+label
+    icon(avatar,p.host?'monitor':'tablet')
+    tile.replaceWith(avatar)
+   }
   }
   const actions=make('div',null,'manageActions')
   if(host){

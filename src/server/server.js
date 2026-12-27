@@ -82,7 +82,7 @@ function serveStatic(req,res){
  if(/^\/fonts\/KaTeX_[\w-]+\.woff2?$/.test(url)&&fs.existsSync('node_modules/katex/dist'+url))return send('font/woff2',fs.readFileSync('node_modules/katex/dist'+url))
 
  if(/^\/icons\/[a-z0-9-]+\.svg$/.test(url)&&fs.existsSync('node_modules/lucide-static'+url))return send('image/svg+xml',fs.readFileSync('node_modules/lucide-static'+url))
- let type={'/pairing.js':'text/javascript','/lasso.js':'text/javascript','/selection.js':'text/javascript','/anchors.css':'text/css','/anchors.js':'text/javascript','/motion.js':'text/javascript','/pages.js':'text/javascript','/pages.css':'text/css','/connections.js':'text/javascript','/connections.css':'text/css','/study.js':'text/javascript','/study.css':'text/css','/':'text/html','/app.js':'text/javascript','/draw.js':'text/javascript','/style.css':'text/css'}[url]
+ let type={'/presence.js':'text/javascript','/presence.css':'text/css','/pairing.js':'text/javascript','/lasso.js':'text/javascript','/selection.js':'text/javascript','/anchors.css':'text/css','/anchors.js':'text/javascript','/motion.js':'text/javascript','/pages.js':'text/javascript','/pages.css':'text/css','/connections.js':'text/javascript','/connections.css':'text/css','/study.js':'text/javascript','/study.css':'text/css','/':'text/html','/app.js':'text/javascript','/draw.js':'text/javascript','/style.css':'text/css'}[url]
  if(typeof type==='string')return send(type+'; charset=utf-8',fs.readFileSync(['/draw.js','/selection.js'].includes(url)?'src/shared'+url:'public/'+(url==='/'?'index.html':url.slice(1))))
  res.writeHead(404);res.end()
 }
@@ -97,15 +97,19 @@ const access=require('./remote')({
   for(const p of wss.clients)if(p.remote===session){
    p.ok=false;broadcast({type:'end',by:p.id});p.close(4004,'Remote access ended')
   }
+  room.sync()
  },
  changed(){state()}
 })
 const peers=()=>[...wss.clients].filter(w=>w.ok&&w.readyState===1)
+const room=require('./presence')(peers,current)
+room.pageChanged(current())
 function broadcast(data,except){const str=JSON.stringify(data);for(let w of peers())if(w!==except)w.send(str)}
 function stateData(){return {type:'state',internet:access.open(),page:current(),index:book.index,count:book.pages.length,indices:book.pages.flatMap((p,i)=>(p.course||'main')===study.active()&&p.answer===current().answer?[i]:[]),busy,online:peers().length}}
 function state(){
  const pg=current()
  for(const w of peers())if(w.live&&(w.live.page!==pg.id||w.live.revision!==(pg.revision||0)))w.live=null
+ room.pageChanged(pg)
  broadcast(stateData())
 }
 function presence(except){broadcast({type:'presence',online:peers().length},except)}
@@ -116,7 +120,7 @@ function joinBoard(w){
  for(const p of peers())if(p.live?.page===current().id&&p.live.revision===(current().revision||0)){
   w.send(JSON.stringify(p.live))
  }
- presence(w)
+ presence(w);room.sync()
 }
 function preview(w,m,s){
  const from=m.from??0
@@ -137,11 +141,12 @@ function preview(w,m,s){
   other.send(other.inkV2||!from?delta:(full??=JSON.stringify(w.live)))
  }
 }
-const study=require('./learning')({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,broadcast,peers,state,manage})
+const study=require('./learning')({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,broadcast,peers,state,manage,room})
 function removeGuest(p){
  p.ok=false
  broadcast({type:'end',by:p.id})
  p.close(4004,JSON.stringify({kind:pairing.kind(p.remote)}))
+ room.sync()
 }
 function refreshInvitations(except){
  for(const p of peers())if(p.host&&p!==except)p.send(JSON.stringify({type:'pairChanged'}))
@@ -149,7 +154,7 @@ function refreshInvitations(except){
 function manage(w,m){
  if(m.action==='connections'){
   const clients=peers().map(p=>({
-   id:p.id,self:p===w,host:p.host,remote:!!p.remote,name:p.label,since:p.since,
+   id:p.id,self:p===w,...room.profile(p),host:p.host,remote:!!p.remote,name:p.label,since:p.since,
    canAsk:(w.host||p===w)&&p.quickFor===study.active(),address:w.host&&!p.remote?p.address:undefined
   }))
   return {clients,port,folder:w.host?root:undefined}
@@ -164,9 +169,10 @@ function manage(w,m){
   ask(m.pageId===undefined?null:current(),m.q.trim(),parent,m.references,m.linked)
   return {ok:true}
  }
+ if(m.op==='profile'||m.op==='follow')return room.configure(w,m)
  if(m.op==='rename'){
   if(typeof m.name!=='string'||!m.name.trim()||m.name.length>36)throw Error('设备名称为 1 到 36 字')
-  w.label=m.name.trim()
+  w.label=m.name.trim();room.sync()
   return {ok:true}
  }
  if(!w.host)throw Error('只有电脑端可以管理配对')
@@ -264,7 +270,7 @@ wss.on('connection',(w,req,session)=>{
   clearTimeout(timeout)
   if(!w.ok)return
   if(code!==4004&&(!session||access.valid(session)))pairing.remember(w)
-  broadcast({type:'end',by:w.id});presence()
+  broadcast({type:'end',by:w.id});presence();room.sync()
  })
  w.on('message',async buf=>{
   if(w.readyState!==1)return
@@ -293,10 +299,12 @@ wss.on('connection',(w,req,session)=>{
    }
    w.label=typeof m.name==='string'&&m.name.trim()?m.name.trim().slice(0,36):(w.host?'电脑端':'配对设备')
    w.since=new Date().toISOString()
+   room.join(w,m)
    w.inkV2=m.ink===2
    w.ok=true;clearTimeout(timeout)
-   w.send(JSON.stringify({type:'hello',host:w.host,ticket,loginKind:pairing.kind(session),ink:2,id:w.id}));return joinBoard(w)
+   w.send(JSON.stringify({type:'hello',host:w.host,coop:1,ticket,loginKind:pairing.kind(session),ink:2,id:w.id}));return joinBoard(w)
   }
+  if(m.type==='cue'||m.type==='camera')return room.receive(w,m)
   if(m.type==='study'){
    try{
     if(typeof m.request!=='string'||!/^[-0-9]{10,90}$/.test(m.request))throw Error('无效请求')

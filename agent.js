@@ -28,6 +28,13 @@ async function main(){
   delete result.png
   return print({...result,path:require('path').resolve(location)})
  }
+ if(action==='point'){
+  const file=arg('file')&&JSON.parse(fs.readFileSync(arg('file'),'utf8').replace(/^\uFEFF/,''))
+  opts.pageId??=file?.pageId
+  opts.revision=Number(arg('revision')??file?.revision)
+  opts.points=file?.points??[[Number(arg('x')),Number(arg('y'))]]
+  return print(await bridge(action,opts))
+ }
  if(action==='draw'){
   const body=JSON.parse(fs.readFileSync(arg('file')||0,'utf8').replace(/^\uFEFF/,''))
   opts.shapes=body.shapes;opts.label=body.label

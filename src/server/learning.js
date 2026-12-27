@@ -9,7 +9,7 @@ const receipts=require('./receipts')
 const {boardConversation,sourceMessage}=require('./conversation')
 const {changeManuscripts,clientCourse}=require('./manuscripts')
 const now=()=>new Date().toISOString()
-module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,broadcast,peers,state,manage})=>{
+module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,broadcast,peers,state,manage,room})=>{
  const db=book.learning??={active:'main',courses:[{id:'main',name:'我的画板',messages:[],answers:[],submissions:[]}]}
  const agents=c=>[...new Set([...(c.agents||[]),...c.messages.map(m=>m.agent||'Codex'),...c.submissions.map(s=>s.agent||'Codex')])]
  // Keep the implicit route of notebooks created before generic participants.
@@ -338,10 +338,14 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
    if(!agents(c).includes(agent)){(c.agents??=[]).push(agent);publish()}
    return {sessionId:c.id,agent,mode:policy,agents:agents(c)}
   }
-  if(['board','draw','withdraw'].includes(m.action)){
+  if(['board','draw','withdraw','point'].includes(m.action)){
    check(agents(c).includes(agent),'请先用 join 加入工作区')
    const pg=current()
    check(db.active===c.id&&(!m.pageId||pg.id===m.pageId),'当前画板已切换，请在目标页重新读取 board')
+   if(m.action==='point'){
+    check(pg.id===m.pageId&&policy==='draw','请核对画板编号和创作权限')
+    return room.point(agent,pg,m)
+   }
    if(m.action!=='withdraw'&&sub)check(sub.pages.some(p=>p.id===pg.id),'当前页不属于这条提交，请先核对原稿')
    if(m.action==='board'){
     const png=snapshot(pg).toString('base64')

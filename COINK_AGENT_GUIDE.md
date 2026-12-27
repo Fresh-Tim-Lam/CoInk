@@ -94,11 +94,14 @@ node agent.js reply --session main --agent "设计搭档" --to <提交编号> --
 
 ~~~powershell
 node agent.js board --session main --agent "设计搭档"
+node agent.js point --session main --agent "设计搭档" --page <pageId> --revision <revision> --x 380 --y 240
 node agent.js draw --session main --agent "设计搭档" --page <pageId> --file examples/agent-drawing.json --key figure-001
 node agent.js withdraw --session main --agent "设计搭档" --page <pageId> --id <drawingId>
 ~~~
 
 先读取 board 并看图。获取当前 pageId、宽高、引用和已有创作。CLI 返回 PNG 路径，可用 --out 指定新文件。接到手稿请求时核对 pages[].id，当前页已切换就先请用户打开目标页。画板可能在提交后被修改。落笔前重新核对空白位置和尺寸。
+
+需要指给用户看时，用 point。先读 board 获取当前页的 pageId 和 revision，使用画板坐标，不需要换算成屏幕像素。CLI 的 --file 可提供包含 pageId、revision 和 points 的 JSON 文件。MCP 的 coink_point 和 HTTP 的 point 接收同样的字段。points 为 1 至 32 个页内 [x,y] 坐标，一个点显示光圈，多个点显示短暂轨迹。仅「可创作」的已加入 Agent 可以指示。recipients 是转发的客户端数，用户可能隐藏了指针。指示不会修改手稿，也不算领取或答复请求。
 
 draw 使用 JSON 对象，label 可选，shapes 含 1 至 100 个对象。例图 [agent-drawing.json](examples/agent-drawing.json) 按 1600 × 1100 排布，只在用户允许且有足够空白的位置使用。自定义尺寸需要自行调整坐标。原点在左上，x 向右、y 向下，颜色用 #RRGGBB，线宽 1 至 40。
 
@@ -113,7 +116,7 @@ draw 使用 JSON 对象，label 可选，shapes 含 1 至 100 个对象。例图
 
 ## MCP 与 HTTP
 
-在电脑端点连接状态 → Agent → 接入其他 Agent，复制 MCP 配置。在项目根目录用 `node mcp.js` 启动 stdio 服务。从其他目录启动时请使用 mcp.js 的绝对路径。工具有 coink_status、coink_join、coink_history、coink_push、coink_inbox、coink_wait、coink_next、coink_resolve、coink_read、coink_reply、coink_board、coink_draw、coink_withdraw。参数 session、agent 及相应业务字段，reply 使用 id，draw 使用 pageId、shapes、label 和 key。board、read 与有结果的 next 直接返回 PNG 和 JSON。
+在电脑端点连接状态 → Agent → 接入其他 Agent，复制 MCP 配置。在项目根目录用 `node mcp.js` 启动 stdio 服务。从其他目录启动时请使用 mcp.js 的绝对路径。工具有 coink_status、coink_join、coink_history、coink_push、coink_inbox、coink_wait、coink_next、coink_resolve、coink_read、coink_reply、coink_board、coink_point、coink_draw、coink_withdraw。参数 session、agent 及相应业务字段，reply 使用 id，draw 使用 pageId、shapes、label 和 key。board、read 与有结果的 next 直接返回 PNG 和 JSON。
 
 本地 HTTP 发送 POST 到 `http://127.0.0.1:4786/bridge`，指定 `Content-Type: application/json` 与 `X-CoInk: agent`，不带浏览器 Origin。示例请求体为 `{"action":"board","session":"main","agent":"设计搭档"}`。board 的 png 为 Base64，read 返回本机图片路径。push、reply、draw 显式传去重键 key。HTTP 的 inbox 由客户端轮询，wait 为 CLI 与 MCP 的轮询封装。COINK_PORT 可设置非默认端口。
 

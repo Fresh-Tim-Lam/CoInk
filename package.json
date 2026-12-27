@@ -4,7 +4,7 @@
   "description": "CoInk — 跨设备手写画板与多 Agent 会话协作",
   "main": "server.js",
   "scripts": {
-    "test": "node tests/test.js && node tests/study-test.js && node tests/collab-test.js && node tests/pages-test.js && node tests/canvas-controls-test.js && node tests/anchors-test.js && node tests/remote-test.js && node tests/manuscripts-test.js && node tests/conversation-test.js && node tests/attachment-test.js && node tests/references-test.js && node tests/linked-regions-test.js && node tests/password-test.js && node tests/wake-test.js && node tests/standby-test.js && node tests/queue-test.js && node tests/two-tablets-test.js && node tests/receipts-test.js && node tests/ink-work-test.js && node tests/local-ink-test.js && node tests/pen-response-test.js && node tests/offline-view-test.js && node tests/sidebar-ink-test.js",
+    "test": "node tests/test.js && node tests/study-test.js && node tests/collab-test.js && node tests/presence-test.js && node tests/pages-test.js && node tests/canvas-controls-test.js && node tests/anchors-test.js && node tests/remote-test.js && node tests/manuscripts-test.js && node tests/conversation-test.js && node tests/attachment-test.js && node tests/references-test.js && node tests/linked-regions-test.js && node tests/password-test.js && node tests/wake-test.js && node tests/standby-test.js && node tests/queue-test.js && node tests/two-tablets-test.js && node tests/receipts-test.js && node tests/ink-work-test.js && node tests/local-ink-test.js && node tests/pen-response-test.js && node tests/offline-view-test.js && node tests/sidebar-ink-test.js",
     "test:codex": "node tests/local-run.js && node tests/queue-local.js",
     "test:online": "node tests/remote-test.js --online",
     "start": "node server.js"
