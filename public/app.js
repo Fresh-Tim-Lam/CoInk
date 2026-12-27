@@ -707,6 +707,77 @@ let attached=false
 const quoteTray=el('quoteTray'),quoteRows=el('quoteRows'),quoteSummary=el('quoteSummary')
 const quoteEditor=el('quoteEditor'),quoteComment=el('quoteComment'),quoteSource=el('quoteSource')
 let quotes=[],editingQuote=null
+const linkedButton=el('linkedButton'),linkedDialog=el('linkedDialog'),linkedList=el('linkedList')
+let regionChoices=new Map(),linkedRows=[]
+// Follow just the first edge from each cited excerpt. A shared crop is
+// sent once, with the original reference order preserved.
+function quoteRegions(){
+ const c=classroom.workspace(),rows=new Map()
+ if(!quotes.length||!c?.pairs?.length)return []
+ const ink=new Set((c.anchors||[]).filter(a=>a.kind==='ink').map(a=>a.id))
+ for(const ref of quotes)for(const [a,b] of c.pairs){
+  const id=a===ref.id?b:b===ref.id?a:null
+  if(!ink.has(id))continue
+  if(!rows.has(id))rows.set(id,{id,refs:[]})
+  rows.get(id).refs.push(ref.id)
+ }
+ return [...rows.values()]
+}
+function selectedRegions(){
+ return linkedRows.filter(r=>!regionChoices.get(r.id)?.omit).map(r=>({...r,hash:regionChoices.get(r.id)?.hash}))
+}
+function updateLinked(){
+ const next=quoteRegions()
+ if(linkedDialog.open&&JSON.stringify(next)!==JSON.stringify(linkedRows)){
+  linkedDialog.close()
+  toast('关联已变化，请重新核对选区')
+ }
+ linkedRows=next
+ for(const id of regionChoices.keys())if(!next.some(r=>r.id===id))regionChoices.delete(id)
+ const count=selectedRegions().length
+ linkedButton.hidden=!next.length
+ linkedButton.classList.toggle('off',!count)
+ linkedButton.querySelector('span').textContent=count?'选区 '+count:'不附选区'
+ linkedButton.title='预览和选择附图 · 已选 '+count+' / '+next.length
+ linkedButton.setAttribute('aria-label',linkedButton.title)
+ el('toggleLinked').textContent=count?'取消全部选区':'全选'
+ return count
+}
+linkedButton.onclick=()=>{
+ if(sending)return
+ closeQuotes()
+ linkedList.replaceChildren()
+ el('linkedHint').textContent='勾选的区域按发送时的笔迹裁图，取消勾选只影响本次消息。'+(attached?'还会附上当前整页。':'不会附上整页。')
+ for(const row of linkedRows){
+  const label=document.createElement('label'),check=document.createElement('input')
+  const title=document.createElement('span'),status=document.createElement('small')
+  const choice=regionChoices.get(row.id)||{}
+  regionChoices.set(row.id,choice)
+  check.type='checkbox';check.checked=!choice.omit
+  check.onchange=()=>{choice.omit=!check.checked;refreshMode()}
+  const numbers=row.refs.map(id=>quotes.findIndex(q=>q.id===id)+1)
+  title.textContent='引用 '+numbers.join('、')+' · '+quotes[numbers[0]-1].quotedMarkdown
+  status.textContent='正在载入选区…'
+  label.append(check,title,status);linkedList.append(label)
+  classroom.call('region',{anchorId:row.id,referenceId:row.refs[0]}).then(({png,hash})=>{
+   if(!status.isConnected)return
+   const img=new Image()
+   img.alt='引用 '+numbers.join('、')+' 的手写选区'
+   img.src='data:image/png;base64,'+png
+   choice.hash=hash
+   status.replaceWith(img)
+  }).catch(e=>{status.textContent=e.message})
+ }
+ linkedDialog.showModal()
+}
+click('toggleLinked',()=>{
+ const omit=!!selectedRegions().length
+ for(const choice of regionChoices.values())choice.omit=omit
+ for(const box of linkedList.querySelectorAll('input'))box.checked=!omit
+ refreshMode()
+})
+click('finishLinked',()=>linkedDialog.close())
+linkedDialog.onclose=()=>linkedList.replaceChildren()
 // The composer has one writing surface. Switching excerpts never commits
 // a message, changes its recipient or replaces the overall question.
 function showQuote(ref){
@@ -786,6 +857,7 @@ function listQuotes(){
  quoteRows.scrollTop=scroll
 }
 function drawQuotes(){
+ if(linkedDialog.open)linkedDialog.close()
  closeQuotes();showQuote(null);anchors.syncReferences()
 }
 quoteSummary.onclick=e=>{
@@ -868,6 +940,7 @@ function blocked(){
  return !route||route==='note'&&quotes.length>0||route==='quick'&&(!mayAsk()||busy)||route.startsWith('to:')&&classroom.paused(route.slice(3))
 }
 function refreshMode(){
+ const regionCount=updateLinked()
  const dest=mode(),quick=dest==='quick',target=dest.startsWith('to:')
  if(dest==='note')attached=false
  attachment.hidden=dest==='note'
@@ -894,7 +967,8 @@ function refreshMode(){
  icon(el('askNow'),mayAsk()?'sparkles':'circle-help')
  el('askNow').title=mayAsk()?'切换到独立 Codex CLI 提问':'请在电脑端允许此设备直接提问'
  el('sendLabel').textContent=target||!dest?'发送':quick?'提问':'留言'
- el('send').title=target?(attached?'附上本页快照发给 ':'仅发文字给 ')+dest.slice(3):quick?'调用 Codex CLI':dest?'发送共享留言':'请先选择接收人'
+ const photos=[attached&&'本页快照',regionCount&&regionCount+' 个关联选区'].filter(Boolean)
+ el('send').title=target?(photos.length?'附上'+photos.join('和')+'发给 ':'仅发文字给 ')+dest.slice(3):quick?'调用 Codex CLI':dest?'发送共享留言':'请先选择接收人'
  buttons()
 }
 attachment.onpointerdown=e=>{if(document.activeElement===input||document.activeElement===quoteComment)e.preventDefault()}
@@ -909,7 +983,7 @@ function defaultRecipient(){
 }
 function storeDraft(){
  if(!draftKey)return
- if(input.value||replyTo||attached||quotes.length)drafts.set(draftKey,{text:input.value,destination:destination.value,replyTo,attached,quotes})
+ if(input.value||replyTo||attached||quotes.length)drafts.set(draftKey,{text:input.value,destination:destination.value,replyTo,attached,quotes,regionChoices})
  else drafts.delete(draftKey)
  draftKey=''
 }
@@ -924,6 +998,7 @@ function syncDraft(){
   replyTo=draft?.replyTo||null
   attached=!!draft?.attached
   quotes=draft?.quotes||[]
+  regionChoices=draft?.regionChoices||new Map()
   drawQuotes()
   destination.value=draft?draft.destination:defaultRecipient()
   if(destination.selectedIndex<0)destination.value=''
@@ -970,16 +1045,18 @@ function writeToBoard(text){
 click('send',async()=>{
  const typed=input.value.trim(),dest=mode(),pageId=page?.id,key=draftKey,parent=replyTo?.id
  const references=quotes.map(({id,comment})=>({id,comment:comment.trim()}))
- const q=typed||(references.some(r=>r.comment)?'请按引用顺序逐条回复批注。':'')
+ const linkedRegions=selectedRegions()
+ const q=typed||(references.some(r=>r.comment)?'请按引用顺序逐条回复批注。':linkedRegions.length?'请结合关联的手写选区逐条回应引用。':'')
  if(!q&&quotes.length){
   focusQuote(0)
   return toast('在引用下写一句话，或补充整体问题')
  }
  if(!q||!ready||sending||blocked())return
- const context=attached?{pageId}:{textOnly:true}
+ const context=attached?{pageId}:linkedRegions.length?{}:{textOnly:true}
+ if(linkedRegions.length)context.linkedRegions=linkedRegions
  if(references.length)context.references=references
  if(dest==='quick'){
-  const materials=[attached&&'当前页图片',attached&&page.answer&&'手稿原文（最多 6000 字）',attached&&'本页最近 6 条消息',parent&&'追问引用（最多 6000 字）',references.length&&references.length+' 段引用与批注','问题'].filter(Boolean).join('、')
+  const materials=[attached&&'当前页图片',linkedRegions.length&&linkedRegions.length+' 个关联选区',attached&&page.answer&&'手稿原文（最多 6000 字）',attached&&'本页最近 6 条消息',parent&&'追问引用（最多 6000 字）',references.length&&references.length+' 段引用与批注','问题'].filter(Boolean).join('、')
   if(!mayAsk()||!confirm('将'+materials+'发给独立的 Codex CLI 会话分析？这会使用电脑端账号额度，回复将显示在会话中。'))return
   sending=true;buttons()
   try{await classroom.call('directQuestion',{...context,q,replyTo:parent})}
@@ -987,7 +1064,7 @@ click('send',async()=>{
   finally{sending=false;buttons()}
  }else if(dest.startsWith('to:')){
   sending=true;buttons()
-  const fingerprint=JSON.stringify([key,q,dest,parent,attached,references])
+  const fingerprint=JSON.stringify([key,q,dest,parent,attached,references,linkedRegions])
   if(retryRequest?.fingerprint!==fingerprint)retryRequest={fingerprint,id:uid()}
   try{
    await classroom.call('request',{...context,text:q,agent:dest.slice(3),replyTo:parent},retryRequest.id)

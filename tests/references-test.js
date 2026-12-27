@@ -137,6 +137,12 @@ async function api(action,params={}){
   assert.equal(await pairs.last().locator('.sentQuote .katex').count(),1)
   const ref=s.references[0].id
   const invoke=({action,...fields})=>pc.evaluate(({action,fields})=>classroom.call(action,fields),{action,fields})
+  const addInk=y=>pc.evaluate(y=>{
+   const id=uid()
+   apply({add:true,s:{type:'pen',id,width:3,color:'#197c68',p:[[20,y,1],[37,y,1]]}})
+   return id
+  },y)
+  await addInk(42)
   const {a:ink}=await pc.evaluate(()=>classroom.call('anchor',{op:'pin',a:{kind:'ink',pageId:page.id,points:[[10,10],[50,10],[50,60],[15,50]]}}))
   await invoke({action:'anchor',op:'pair',a:ink,b:ref})
   await pc.locator('.dispatch .sentQuote').first().tap()
@@ -155,6 +161,12 @@ async function api(action,params={}){
   assert.equal(await focused(),0)
   assert.deepEqual(await values(),['只问这句'])
   assert.equal(await pc.inputValue('#chatInput'),'')
+  assert.equal(await pc.innerText('#linkedButton'),'选区 1')
+  await pc.tap('#linkedButton')
+  await pc.waitForSelector('#linkedList img')
+  await pc.tap('#toggleLinked')
+  await pc.tap('#finishLinked')
+  assert.equal(await pc.innerText('#linkedButton'),'不附选区')
   await pc.tap('#send')
   await pc.waitForSelector('.delivery:has-text("已排入 Codex")')
   const next=await pc.evaluate(()=>classroom.workspace().submissions.at(-1).submissionId)
@@ -162,7 +174,7 @@ async function api(action,params={}){
   assert.equal(follow.pages.length,0)
   assert.equal(follow.references[0].comment,'只问这句')
   // A paired client can ask about the same anchors in a different order
-  // with its own comments and no overall question or implicit attachment.
+  // with its own comments and only the crop directly linked to the second.
   const tabletQuestions=['公式里的 π 从哪来？','这里指哪个变量？']
   const reversed=[...ids].reverse()
   await tab.evaluate(()=>classroom.openMessages())
@@ -181,12 +193,24 @@ async function api(action,params={}){
   assert.deepEqual(await values(tab),tabletQuestions)
   assert.equal(await tab.inputValue('#chatInput'),'')
   assert.equal(await tab.getAttribute('#attachPage','aria-pressed'),'false')
+  assert.equal(await tab.innerText('#linkedButton'),'选区 1')
+  await tab.tap('#linkedButton')
+  const preview=tab.locator('#linkedList img')
+  await preview.waitFor()
+  const previewPng=(await preview.getAttribute('src')).split(',')[1]
+  await tab.tap('#finishLinked')
   await tab.tap('#send')
   await tab.waitForSelector('.delivery:has-text("已排入 Codex")')
   const last=await tab.evaluate(()=>classroom.workspace().submissions.at(-1).submissionId)
   const submitted=await api('take',{id:last,thread,queued:true})
   await countPins(pc,3)
-  assert.deepEqual(submitted.pages,[])
+  assert(!submitted.textOnly)
+  assert.equal(submitted.pages.length,1)
+  assert.equal(submitted.pages[0].region.id,ink)
+  assert.equal(fs.readFileSync(submitted.pages[0].path,'base64'),previewPng)
+  assert.equal(submitted.references[0].imageNumbers,undefined)
+  assert.deepEqual(submitted.references[1].imageNumbers,[1])
+  assert.match(submitted.quotedMarkdown,/引用 2（关联选区见图 1）/)
   assert.deepEqual(submitted.references.map(r=>r.id),reversed)
   assert.deepEqual(submitted.references.map(r=>r.comment),tabletQuestions)
   await api('reply',{id:last,thread,queued:true,key:'reply-c',text:'已分别回复'})
@@ -215,11 +239,6 @@ async function api(action,params={}){
   await api('resolve',{agent:'其他人',id:b.submissionId})
   await countPins(tab,0)
   // A board answer has its own receipt even when no text reply is sent.
-  const addInk=y=>pc.evaluate(y=>{
-   const id=uid()
-   apply({add:true,s:{type:'pen',id,width:3,color:'#197c68',p:[[20,y,1],[37,y,1]]}})
-   return id
-  },y)
   const before=await addInk(19)
   await tab.waitForFunction(id=>page.items.some(s=>s.id===id),before)
   const {hash,png}=await invoke({action:'region',anchorId:ink})
@@ -257,7 +276,10 @@ async function api(action,params={}){
   assert.equal(await font(pc),'15px')
   await pc.tap('#chatSize')
   await pc.setViewportSize({width:809,height:901})
-  await pc.evaluate(()=>classroom.openMessages())
+  // Wait for the narrow-layout media query to close the sidebar before reopening it.
+  await pc.waitForSelector('#classroom',{state:'hidden'})
+  await pc.tap('#sidebarToggle')
+  await pc.waitForSelector('#entry')
   const emptyHeight=await height()
   const texts=['时域压缩时，频谱会怎样变化？','频移与时移的区别','手写推导中的系数']
   while(texts.length<16)texts.push('引用片段 '+(texts.length+1))

@@ -41,6 +41,16 @@ if(require.main!==module){
   const prompt=fs.readFileSync(0,'utf8')
   const images=args.filter(a=>a.startsWith('--image=')).map(a=>a.slice(8))
   const thread=args.at(-2),out=args[args.indexOf('-o')+1]
+  if(args.includes('--ephemeral')){
+   assert(args.includes('read-only')&&args.includes('shell_tool'))
+   const sizes=images.map(p=>{
+    const png=fs.readFileSync(p)
+    return [png.readUInt32BE(16),png.readUInt32BE(20)]
+   })
+   fs.writeFileSync(path.join(process.env.COINK_DATA_DIR,'direct.json'),JSON.stringify({sizes,prompt}))
+   fs.writeFileSync(out,'收到独立提问')
+   return
+  }
   assert(threads.some(t=>t.id===thread))
   assert.equal(args.at(-1),'-')
   for(const f of ['exec','resume','--json','--ignore-user-config','read-only','shell_tool','multi_agent','memories'])assert(args.includes(f))

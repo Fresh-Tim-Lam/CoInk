@@ -84,6 +84,7 @@
             <button id="quoteSource" class="quotePreview" aria-label="定位原文"><i data-i="locate"></i></button>
             <button id="removeQuote" data-i="x" title="移除本次引用"></button>
           </div>
+          <button id="linkedButton" type="button" aria-haspopup="dialog" hidden><i data-i="scan"></i><span></span></button>
           <button id="attachPage" type="button" aria-pressed="false" aria-label="附上当前页">
             <i data-i="paperclip"></i><span class="attachLabel">附上当前页</span><span id="chatPage"></span><i data-i="x"></i>
           </button>
@@ -216,6 +217,12 @@
  </section>
 </dialog>
 <dialog id="review"><button id="cancelReview" data-i="x" title="关闭"></button><h2 id="reviewTitle"></h2><div id="paperList"></div><p id="reviewStatus"></p><button class="primary" id="confirmSubmit">确认提交</button></dialog>
+<dialog id="linkedDialog" aria-labelledby="linkedTitle">
+  <h2 id="linkedTitle">关联的画板选区</h2>
+  <p id="linkedHint"></p>
+  <div id="linkedList"></div>
+  <div class="linkedActions"><button id="toggleLinked"></button><button id="finishLinked" class="primary">完成</button></div>
+</dialog>
 <dialog id="wakePicker" aria-labelledby="wakeTitle">
  <button id="closeWake" data-i="x" title="关闭"></button>
  <h2 id="wakeTitle">绑定 Codex 会话</h2>

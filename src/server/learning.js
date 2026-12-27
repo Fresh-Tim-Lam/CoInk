@@ -52,6 +52,30 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
   const hash=createHash('sha256').update(JSON.stringify([a,sources])).update(png).digest('hex')
   return {png,hash,area:a,sources}
  }
+ function captureLinked(c,area){
+  const pg=book.pages.find(p=>p.id===area.pageId&&(p.course||'main')===c.id)
+  check(pg&&(!pg.answer||c.answers.some(a=>a.id===pg.answer&&!a.deletedAt)),'选区所在页已移除，请核对附图')
+  const png=regionSnapshot(pg,area.points)
+  const hash=createHash('sha256').update(JSON.stringify(area)).update(png).digest('hex')
+  return {png,hash}
+ }
+ function attachments(c,m){
+  const references=anchors.references(c,m.references)
+  const areas=anchors.linkedAreas(c,references,m.linkedRegions)
+  const full=m.pageId!==undefined
+  check(!m.textOnly||!full&&!areas.length&&!m.anchorId,'纯文字消息不能同时附带画板或选区')
+  check(!full||m.pageId===current().id,'页面已切换，请重新发送')
+  check(full||m.textOnly===true||areas.length,'未选择附件，请重新发送')
+  check(!m.anchorId||full&&!references.length,'请分别发送手动圈选和文字引用')
+  const linked=areas.map(({area,matches,hash},i)=>{
+   const capture=captureLinked(c,area)
+   check(!hash||hash===capture.hash,'选区笔迹有变化，请点选区重新预览')
+   const number=i+1+Number(full)
+   for(const ref of matches)(ref.imageNumbers??=[]).push(number)
+   return {area,number,png:capture.png}
+  })
+  return {references,linked}
+ }
  function client(m,w){
   const c=course(db.active)
   const respond=body=>w.send(JSON.stringify({type:'result',request:m.request,...body}))
@@ -81,7 +105,7 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
     changeManuscripts(book,c,m)
     publish();state();break
    }
-   case 'directQuestion':return respond(manage(w,{...m,references:anchors.references(c,m.references)}))
+   case 'directQuestion':return respond(manage(w,{...m,...attachments(c,m)}))
    case 'anchor':{
     const result=anchors.connect(c,current(),m,key=>sourceMessage(book,c,key))
     publish()
@@ -105,6 +129,11 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
     remember();book.index=i;save();state();break
    }
    case 'region':{
+    if(m.referenceId){
+     const [link]=anchors.linkedAreas(c,[{id:m.referenceId}],[{id:m.anchorId,refs:[m.referenceId]}])
+     const {png,hash}=captureLinked(c,link.area)
+     return respond({hash,png:png.toString('base64')})
+    }
     const r=region(c,m)
     return respond({...r,png:r.png.toString('base64')})
    }
@@ -145,15 +174,11 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
     save();state();break
    }
    case 'request':{
-    // Legacy page and lasso requests always identify a page. Text never does.
-    const pg=m.textOnly===true?null:current()
-    if(pg)check(m.pageId===pg.id,'页面已切换，请重新发送')
-    else check(!m.pageId&&!m.anchorId,'纯文字消息不能同时附带画板或选区')
     check(valid(m.text,1500)&&agents(c).includes(m.agent)&&mode(c,m.agent)!=='paused','请选择可用 Agent 并填写说明')
     const old=c.submissions.find(s=>s.batch===m.request)
     if(old)return respond({submissionId:old.submissionId})
-    const references=anchors.references(c,m.references)
-    check(!references.length||!m.anchorId,'请分别发送圈选和文字引用')
+    const {references,linked}=attachments(c,m)
+    const pg=m.pageId===undefined?null:current()
     const parent=m.replyTo&&c.messages.find(x=>x.id===m.replyTo&&(x.agent||'Codex')===m.agent)
     check(!m.replyTo||parent&&!m.anchorId,'请检查追问的原文与接收人')
     const crop=m.anchorId?region(c,m):null
@@ -165,7 +190,14 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
      const a=crop?crop.sources[0]:c.answers.find(a=>a.id===pg.answer)
      Object.assign(sub,{pageRequest:true,answerId:pg.answer,sourceMessageId:a?.sourceMessageId,sourceBlockId:a?.sourceBlockId,sourceRange:a?.sourceRange,
       quotedMarkdown:a?.quotedMarkdown||'自由画板',quotedLatex:a?.quotedLatex||'',pages:[{id:pg.id,...lineage(pg),number:1,file:png}]})
-    }else sub.textOnly=true
+    }else if(!linked.length)sub.textOnly=true
+    if(linked.length){
+     sub.regionCount=linked.length
+     for(const {area,number,png} of linked){
+      sub.pages.push({id:area.pageId,number,region:area,file:submissionId+'-'+number+'.png',
+       width:png.readUInt32BE(16),height:png.readUInt32BE(20)})
+     }
+    }
     if(parent)Object.assign(sub,{replyTo:parent.id,sourceMessageId:parent.id,sourceBlockId:parent.id+'-all',sourceRange:undefined,quotedMarkdown:parent.text,quotedLatex:''})
     if(references.length){
      sub.references=references
@@ -180,11 +212,26 @@ module.exports=({book,dir,page,current,save,snapshot,regionSnapshot,thumbnail,br
      sub.quotedMarkdown=crop.sources.map(a=>a.quotedMarkdown).join('\n\n')||'画板选区'
      sub.quotedLatex=crop.sources.map(a=>a.quotedLatex).filter(Boolean).join('\n')
     }
-    if(pg)fs.writeFileSync(path.join(files,png),crop?.png||snapshot(pg),{flag:'wx'})
     wake.prepare(c,[sub],w)
-    c.submissions.push(sub)
-    if(pg)pg.chat.push({who:(crop?'选区 · ':'')+'发给 '+m.agent,text:m.text,submissionId})
-    try{publish();if(pg)state()}catch(e){if(pg)pg.chat.pop();c.submissions.pop();throw e}
+    const written=[]
+    try{
+     const images=linked.map(x=>x.png)
+     if(pg)images.unshift(crop?.png||snapshot(pg))
+     for(const [i,p] of sub.pages.entries()){
+      const file=path.join(files,p.file)
+      fs.writeFileSync(file,images[i],{flag:'wx'})
+      written.push(file)
+     }
+     c.submissions.push(sub)
+     if(pg)pg.chat.push({who:(crop?'选区 · ':'')+'发给 '+m.agent,text:m.text,submissionId})
+     publish()
+    }catch(e){
+     if(c.submissions.at(-1)===sub)c.submissions.pop()
+     if(pg?.chat.at(-1)?.submissionId===submissionId)pg.chat.pop()
+     for(const file of written)fs.rmSync(file,{force:true})
+     throw e
+    }
+    if(pg)state()
     wake.enqueue(c,[sub])
     return respond({submissionId})
    }

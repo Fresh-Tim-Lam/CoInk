@@ -12,6 +12,7 @@ function referenceState(course,draftIds){
    s.status==='resolved'?s.resolvedAt||s.createdAt:null
   for(const ref of s.references||[])record(ref,at)
   for(const ref of s.sources||[])record(ref,at)
+  if(s.regionCount)for(const p of s.pages)record(p.region,at)
   record(s.region,at)
  }
  // Independent CLI questions have no submission. Their per-page and

@@ -259,6 +259,7 @@ function startClassroom(){
    icon(b,'quote');b.append(quoteLabel(ref))
    b.title=ref.quotedMarkdown
    pair.append(b)
+   if(ref.imageNumbers?.length)pair.append(node('small','linkedNumbers','关联选区 · 图 '+ref.imageNumbers.join('、')))
    if(ref.comment)pair.append(node('p','quoteComment',ref.comment))
    if(history&&course.anchors?.some(a=>a.id===ref.id)){
     const cite=btn('再次引用',()=>{
@@ -325,8 +326,8 @@ function startClassroom(){
    addReferences(card,s.references)
    if(s.userComment)card.append(markdown(s.userComment))
   }
-  const type=s.textOnly?'纯文字':s.region?'选区':s.pageRequest?'本页':'手稿 · '+s.pages.length+' 页'
-  const open=btn(type+(s.pageRequest?'快照':''),()=>view(s),'snapshot')
+  const type=s.regionCount?(s.pageRequest?'本页 + ':'')+'选区 '+s.regionCount:s.textOnly?'纯文字':s.region?'选区':s.pageRequest?'本页':'手稿 · '+s.pages.length+' 页'
+  const open=btn(type+(s.pageRequest&&!s.regionCount?'快照':''),()=>view(s),'snapshot')
   open.title=s.textOnly?'查看消息和进度':'查看发送时的快照';icon(open,s.textOnly?'message-square':'image')
   const actions=node('div','actions')
   const delivery=btn(status(s),()=>s.replyId?focusMessage(s.replyId):view(s),'delivery')
@@ -339,7 +340,7 @@ function startClassroom(){
    const caption=(auto&&s.references?.find(r=>r.comment)?.comment)||original||type+(s.pageRequest?'快照':'')
    const summary=!s.references?.length&&!scope()&&agentNames().length>1?(s.agent||'Codex')+' · '+caption:caption
    open.replaceChildren(node('span','',summary))
-   icon(open,s.textOnly?'message-square':s.region?'scan':s.pageRequest?'image':'notebook-pen')
+   icon(open,s.textOnly?'message-square':s.region||s.regionCount?'scan':s.pageRequest?'image':'notebook-pen')
    open.title='我 → '+(s.agent||'Codex')+' · '+stamp(s).textContent+' · '+caption
    open.setAttribute('aria-label',open.title+(s.textOnly?'，查看消息和进度':'，查看快照和进度'))
    const link=pageLink(s.pages[0]?.id)
@@ -909,8 +910,12 @@ function startClassroom(){
    el('submit').textContent=s?status(s)+' · 再发':'发送手稿'
   }
  }
- function pictures(parent,images){
-  for(const png of images){
+ function pictures(parent,images,submission){
+  for(const [i,png] of images.entries()){
+   if(submission?.regionCount){
+    const refs=submission.references.flatMap((ref,j)=>ref.imageNumbers?.includes(i+1)?[j+1]:[])
+    parent.append(node('small','linkedNumbers','图 '+(i+1)+' · '+(refs.length?'引用 '+refs.join('、')+' 的选区':'整页快照')))
+   }
    const img=node('img');img.src='data:image/png;base64,'+png
    parent.append(img)
   }
@@ -987,7 +992,7 @@ function startClassroom(){
   progress(s)
   if(!s.pages.length)return
   const {images}=await call('images',{id:s.submissionId})
-  if(pics.isConnected)pictures(pics,images)
+  if(pics.isConnected)pictures(pics,images,s)
  }
  async function prepare(){
   const sessionId=course.id

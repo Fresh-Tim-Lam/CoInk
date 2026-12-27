@@ -36,8 +36,7 @@ function adjacent(c,key){
  const keys=new Set((c.pairs||[]).filter(p=>p.includes(key)).flat())
  return (c.anchors||[]).filter(a=>keys.has(a.id)&&a.id!==key)
 }
-// A quote belongs to one outgoing message. Never traverse the anchor graph
-// or accept a client-supplied copy of the source text during delivery.
+// Only resolve explicit references. Linked images are validated separately.
 function references(c,rows){
  if(rows===undefined)return []
  check(Array.isArray(rows)&&rows.length<=16,'每条消息最多引用 16 处原文')
@@ -55,7 +54,23 @@ function references(c,rows){
  })
 }
 function describeReferences(rows){
- return rows.map((r,i)=>'引用 '+(i+1)+'\n'+r.quotedMarkdown+(r.comment?'\n\n批注 '+(i+1)+'　'+r.comment:'')).join('\n\n')
+ return rows.map((r,i)=>'引用 '+(i+1)+(r.imageNumbers?'（关联选区见图 '+r.imageNumbers.join('、')+'）':'')+'\n'+r.quotedMarkdown+(r.comment?'\n\n批注 '+(i+1)+'　'+r.comment:'')).join('\n\n')
+}
+// Preserve the order shown in the composer. Resolve ink only via direct
+// edges from the quoted messages. Never follow a region to other messages.
+function linkedAreas(c,refs,selected){
+ if(selected===undefined)return []
+ check(Array.isArray(selected)&&selected.length<=16,'每次最多附上 16 个选区，请调整附图')
+ const seen=new Set()
+ return selected.map(entry=>{
+  const area=c.anchors?.find(a=>a.kind==='ink'&&a.id===entry?.id)
+  check(area&&!seen.has(area.id),'关联选区已删除或重复，请重新选择')
+  seen.add(area.id)
+  const linked=new Set(adjacent(c,area.id).map(a=>a.id))
+  const matches=refs.filter(r=>linked.has(r.id))
+  check(matches.length&&Array.isArray(entry.refs)&&entry.refs.length===matches.length&&matches.every((r,i)=>r.id===entry.refs[i]),'选区关联已变化，请重新核对附图')
+  return {area,matches,hash:entry.hash}
+ })
 }
 function boardLinks(c,pg){
  return (c.anchors||[]).filter(a=>a.pageId===pg.id).map(a=>({
@@ -155,4 +170,4 @@ function transform(c,pg,m,w){
  if(ledger.size>40)ledger.delete(ledger.keys().next().value)
  return {token,moved:change.regions.map(([a])=>a.id)}
 }
-module.exports={connect,transform,adjacent,boardLinks,references,describeReferences}
+module.exports={connect,transform,adjacent,boardLinks,references,describeReferences,linkedAreas}

@@ -16,7 +16,7 @@ function counts(submissions){
 function queue(c,agent,pageId){
  return c.submissions.filter(s=>owner(s)===agent&&open(s)&&(!pageId||s.pages.some(p=>p.id===pageId)))
   .map(s=>({submissionId:s.submissionId,status:s.status,createdAt:s.createdAt,receivedAt:s.receivedAt,
-   sourceMessageId:s.sourceMessageId,kind:s.textOnly?'text':s.region?'region':s.pageRequest?'page':'manuscript',
+   sourceMessageId:s.sourceMessageId,kind:s.textOnly?'text':s.region||s.regionCount?'region':s.pageRequest?'page':'manuscript',
    pages:s.pages.length,summary:s.userComment?.slice(0,120)}))
 }
 function editable(s){
