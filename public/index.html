@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/icons/pen-line.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CoInk · 会话与画板</title>
+<link rel="stylesheet" href="/math.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/study.css">
+<link rel="stylesheet" href="/connections.css">
+<link rel="stylesheet" href="/pages.css">
+<link rel="stylesheet" href="/anchors.css">
+</head>
+<body>
+<header>
+  <strong><svg width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#126456"/><path d="M24 10C22 3 5 17 9 24S29 18 26 15S12 29 28 25" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>CoInk</strong>
+  <em></em>
+  <button id="sidebarToggle" data-i="panel-left" aria-controls="classroom" aria-expanded="false" title="打开侧栏"></button>
+  <label class="coursePicker">
+    <select id="courses" aria-label="切换工作区"></select><i data-i="chevron-down"></i>
+  </label>
+  <button id="anchorList" data-i="anchor" title="锚点与关联" aria-haspopup="dialog" aria-controls="anchorsDialog">锚点<span hidden></span></button>
+  <button id="status" title="连接与协作管理" aria-haspopup="dialog" aria-controls="connections"><span id="statusText" aria-live="polite">正在连接</span><i data-i="chevron-down"></i></button>
+  <button id="pair" class="primary" data-i="tablet-smartphone" hidden><span id="pairText">连接平板</span></button>
+  <div id="courseActions">
+    <button id="more" data-i="ellipsis" title="工作区和导出" aria-controls="courseMenu" aria-expanded="false"></button>
+    <div id="courseMenu" hidden>
+      <button id="createCourse" data-i="folder-plus">新建工作区</button>
+      <button id="renameWorkspace" data-i="pencil">重命名工作区</button>
+      <hr>
+      <button id="download" data-i="file-down">导出当前页 <small>PNG</small></button>
+      <button id="archive" data-i="archive">导出整个工作区 <small>JSON</small></button>
+    </div>
+  </div>
+</header>
+<div class="body">
+  <div id="shade" hidden></div>
+  <aside id="classroom" aria-label="会话与手稿侧栏" hidden>
+    <div class="tabs" role="tablist" aria-label="侧栏导航">
+      <button id="lectures" role="tab" aria-controls="library" data-i="messages-square">会话</button>
+      <button id="records" role="tab" aria-controls="library" data-i="notebook-pen">手稿</button>
+    </div>
+    <div id="library" role="tabpanel">
+      <div class="filters">
+        <select id="agentFilter" aria-label="选择会话"><option value="">全部会话</option></select>
+        <label class="searchField"><i data-i="search"></i><input type="search" id="search" placeholder="搜索会话和公式" aria-label="搜索会话和公式"></label>
+        <button id="chatSize" aria-label="会话字号" title="会话字号" aria-expanded="false" aria-controls="sizeTools">Aa</button>
+        <button id="bookmarks" title="只看收藏" data-i="star" aria-pressed="false" hidden></button>
+      </div>
+      <div id="sizeTools" role="group" aria-label="本机会话字号" hidden>
+        <button id="fontLess" aria-label="减小字号" data-i="minus"></button>
+        <input type="range" id="fontRange" min="12" max="24" step="1" value="15" aria-label="会话文字大小">
+        <button id="fontMore" aria-label="增大字号" data-i="plus"></button>
+        <output id="fontValue" for="fontRange">15</output>
+        <button id="fontReset">默认</button>
+      </div>
+      <div id="manuscriptTools" hidden>
+        <button id="freeboard" data-i="notebook-text" title="返回自由画板">自由画板</button>
+        <button id="recordTrash" aria-pressed="false">回收站</button>
+        <button id="manageRecords" aria-pressed="false">管理</button>
+      </div>
+      <div id="recordBatch" hidden>
+        <label><input id="selectRecords" type="checkbox">全选</label>
+        <small id="selectionCount" aria-live="polite"></small>
+        <button id="favoriteRecords">收藏</button>
+        <button id="moveRecords">删除</button>
+      </div>
+      <div class="conversationBody">
+        <div id="stream"></div>
+        <button id="unread" hidden>新消息 ↓</button>
+      </div>
+      <div id="entry" aria-label="会话输入区">
+        <section id="quoteTray" aria-label="本次引用" hidden>
+          <div class="quoteHeader"><strong id="quoteTitle"></strong><button id="closeQuotes" title="收起引用" data-i="x"></button></div>
+          <section id="quoteRows"></section>
+        </section>
+        <div id="replyContext" hidden><i data-i="reply"></i><span></span><button id="cancelReply" title="取消追问" data-i="x"></button></div>
+        <div id="chatContext">
+          <button id="quoteSummary" aria-expanded="false" aria-controls="quoteTray" hidden>
+            <i data-i="quote"></i><span></span><i data-i="chevron-down"></i>
+          </button>
+          <div id="quoteCurrent" hidden>
+            <button id="quoteSource" class="quotePreview" aria-label="定位原文"><i data-i="locate"></i></button>
+            <button id="removeQuote" data-i="x" title="移除本次引用"></button>
+          </div>
+          <button id="attachPage" type="button" aria-pressed="false" aria-label="附上当前页">
+            <i data-i="paperclip"></i><span class="attachLabel">附上当前页</span><span id="chatPage"></span><i data-i="x"></i>
+          </button>
+          <button id="artHistory" hidden>创作记录</button>
+        </div>
+        <button id="routingNotice" hidden></button>
+        <div id="quoteEditor" hidden>
+          <textarea id="quoteComment" rows="2" placeholder="给这段引用写一句话…" aria-describedby="quoteSource" maxlength="1500"></textarea>
+          <button id="quoteDone" data-i="check" title="完成批注，返回整体问题">完成</button>
+        </div>
+        <textarea id="chatInput" rows="2" placeholder="给其他设备留言…" aria-label="会话消息" maxlength="1500"></textarea>
+        <div class="composeActions">
+          <select id="recipientMode" aria-label="选择接收人"><option value="note">共享留言</option></select>
+          <small id="hint"></small>
+          <button id="askNow" title="切换到独立 Codex CLI 提问" data-i="sparkles" hidden>直接提问</button>
+          <button id="send" class="primary" title="发送" data-i="arrow-up"><span id="sendLabel">发送</span></button>
+        </div>
+      </div>
+    </div>
+    <div id="grip" title="拖动调整侧栏宽度"></div>
+  </aside>
+<main>
+<div id="question" hidden><button id="backToBoard" title="返回自由画板" data-i="arrow-left"></button><div id="prompt"></div><button id="origin" title="定位原文" data-i="link"><span id="refNumber"></span></button><button id="collapse" data-i="chevrons-up" title="折叠引用"></button><button id="submit" class="primary">发送手稿</button></div>
+<div id="stage"><div id="sheet"><canvas aria-label="手写画板" width="1600" height="1100"></canvas></div></div>
+<nav aria-label="书写工具">
+<button id="pen" data-i="pen-line" title="书写 (P)" class="active"></button><button id="eraser" data-i="eraser" title="橡皮擦 (E)"></button>
+
+<button id="lasso" data-i="lasso" title="选取笔 · 圈选、移动与关联 (L)">选取笔</button><button id="text" data-i="type" title="添加文字 (T)"></button><button id="hand" data-i="hand" title="拖动画纸 (H)"></button>
+<em></em><div id="colors"></div><button id="size" title="笔粗"><span></span></button>
+<div id="anchorGuide" aria-label="选取并关联" role="group">
+ <button id="pickMessage" title="拖选一段会话，或点公式" data-i="text-select"><span>划选会话</span></button>
+ <button id="matchPicks" title="关联两个选区" data-i="link-2" disabled>关联</button>
+ <button id="pickRegion" title="用选取笔圈住画板上的一块内容" data-i="lasso"><span>圈选画板</span></button>
+</div>
+<em></em><button id="undo" data-i="undo-2" title="撤销我的操作"></button><button id="redo" data-i="redo-2" title="重做"></button>
+</nav>
+<div id="eraseOptions" hidden><strong>橡皮擦</strong><div><button id="whole">整笔擦除</button><button id="partial">局部擦除</button></div><label>大小 <input id="diameter" type="range" min="10" max="80" step="2" value="36"><output id="diameterValue">36</output></label></div>
+<footer><div><button id="prev" data-i="chevron-left" title="上一页"></button><button id="count" aria-label="管理页面" aria-haspopup="dialog" title="管理页面" data-i="layers"><span id="countText">1 / 1</span></button><button id="next" data-i="chevron-right" title="下一页"></button><em></em><button id="add" data-i="plus" title="按默认尺寸续一页"></button></div>
+<div><button id="stylus" data-i="hand" title="切换单指操作，双指始终可缩放"><span>单指移动</span></button><em></em><button id="grid" data-i="grid-2x2" title="点阵 / 横线 / 空白"></button></div>
+<div><button id="canvasSize" title="调整画布尺寸" aria-label="调整画布尺寸" aria-controls="pageManager" aria-haspopup="dialog" data-i="scaling"><span>画布尺寸</span></button><em></em><button id="minus" data-i="minus" title="缩小"></button><button id="zoom" title="适应窗口">100%</button><button id="plus" data-i="plus" title="放大"></button></div></footer>
+</main>
+</div>
+<template id="intro"><section class="intro">
+<svg width="210" height="128" viewBox="0 0 210 128" fill="none">
+<circle cx="107" cy="64" r="55" fill="#edf6ef"/><circle cx="138" cy="42" r="14" fill="#ffbf68"/>
+<g stroke="#237568" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M22 96Q55 88 81 60T126 70Q153 53 185 95" fill="#b1dacc"/>
+<path d="M49 97L79 32Q80 28 85 29L139 43L118 107Z" fill="#fff"/>
+<path d="M56 96L84 35L139 43L119 108Z" fill="#fff"/>
+<path d="M87 51L112 55M83 59L102 62M79 67L95 69"/>
+<path d="M91 89L98 75L150 27Q155 23 161 30L162 34L108 85Z" fill="#ffca7f"/><path d="M98 75L108 85L91 89Z" fill="#fff"/><path d="M144 33L155 43M101 78L147 36M91 89Q42 76 69 96T18 107M111 99Q155 80 193 100"/>
+<path d="M47 44Q55 44 56 33Q57 44 65 44Q56 45 56 55Q55 45 47 44ZM165 68Q172 68 173 59Q174 68 181 68Q173 69 173 77Q172 69 165 68Z" fill="#fff"/>
+<path d="M124 110Q161 96 181 108M34 69L40 69M37 66V72"/></g></svg>
+<h2>一起想，随手画</h2><p id="desc">选择一个 Agent，直接提问或附上当前页。</p></section>
+<div id="suggest"></div></template>
+<dialog id="passwordGate" aria-labelledby="gateTitle">
+ <div class="gateBrand"></div>
+ <h2 id="gateTitle">连接电脑画板</h2>
+ <div id="gateHost"><i data-i="monitor"></i><span></span></div>
+ <form id="joinBoard" autocomplete="off">
+  <label for="boardPassword">连接密码</label>
+  <div class="passwordInput">
+   <input id="boardPassword" type="password" required maxlength="128" inputmode="numeric" autocomplete="off" enterkeyhint="go" spellcheck="false" autocapitalize="none">
+   <button type="button" id="showPassword" data-i="eye" title="显示密码"></button>
+  </div>
+  <p id="passwordError" role="alert"></p>
+  <button class="primary" type="submit" id="joinButton">连接画板</button>
+ </form>
+ <p id="gateHelp"></p>
+</dialog>
+<dialog id="pairDialog" aria-labelledby="pairTitle">
+ <div class="pairHeading">
+  <button data-i="x" title="关闭" id="dismiss"></button>
+  <h2 id="pairTitle">连接平板</h2>
+ </div>
+ <div id="pairTabs">
+  <button id="localTab" data-i="wifi" aria-pressed="true">局域网</button>
+  <button id="internetTab" data-i="globe" aria-pressed="false">外网连接</button>
+ </div>
+ <section id="localPair">
+  <p>平板连到同一网络或电脑热点。多台平板可用同一地址和密码同时书写，无需更换密码。</p>
+  <select id="pairNetwork" aria-label="选择网卡"></select>
+  <div class="pairCredentials">
+   <div><small>平板访问地址</small><strong id="lanAddress"></strong><button id="copyAddress" title="复制短地址" data-i="copy"></button></div>
+   <div><small id="lanMode">临时密码</small><strong id="lanPassword"></strong></div>
+  </div>
+  <div class="passwordActions">
+   <button id="editPassword" data-i="key-round">设置固定密码</button>
+   <button id="resetPassword">更换临时密码</button>
+  </div>
+  <form id="passwordSettings" hidden autocomplete="off">
+   <label for="newPassword">局域网固定密码</label>
+   <input type="password" id="newPassword" required minlength="8" maxlength="128" placeholder="8 至 128 个字符" autocomplete="new-password">
+   <input type="password" id="confirmPassword" aria-label="确认密码" required minlength="8" maxlength="128" placeholder="再次输入密码" autocomplete="new-password">
+   <p>重启后仍有效。保存会断开局域网平板并更换免密链接。</p>
+   <div class="passwordActions">
+    <button type="button" id="cancelPassword">取消</button>
+    <button type="submit" id="savePassword" class="primary">保存密码</button>
+   </div>
+  </form>
+  <p id="passwordStatus" role="status"></p>
+  <details id="localQR"><summary>扫码或复制免密链接</summary>
+   <img alt="局域网配对二维码"><a></a>
+  </details>
+  <p class="pairTip">局域网使用 HTTP，仅在可信网络使用。请设置 CoInk 专用密码，配对后可读写全部工作区。</p>
+ </section>
+ <section id="internetPair" hidden>
+  <select id="internetProvider" aria-label="外网线路">
+   <option value="pinggy">Pinggy · 60 分钟</option>
+   <option value="cloudflare">Cloudflare · 最长 12 小时</option>
+  </select>
+  <p id="internetInfo" role="status"></p>
+  <div id="internetInvite" hidden>
+   <div class="pairCredentials">
+    <div><small>外网访问地址</small><strong id="internetAddress"></strong></div>
+    <div><small>本次外网密码</small><strong id="internetPassword"></strong></div>
+   </div>
+   <details id="remoteQR"><summary>扫码或复制免密链接</summary>
+    <img id="internetQR" alt="外网配对二维码">
+    <button id="copyInternet" class="primary">复制免密链接</button>
+   </details>
+  </div>
+  <div class="pairNote">
+   <strong>电脑需保持联网和唤醒</strong>
+   <p id="relayDetails">Pinggy 免费线路每次最长 60 分钟。</p>
+   <p>所选服务商会中转内容并终止 HTTPS 加密。拿到完整链接的人可读写全部工作区，请仅私下发给自己的平板。</p>
+  </div>
+  <button id="openInternet" class="primary" data-i="globe">开启外网连接</button>
+  <button id="closeInternet" hidden>关闭外网</button>
+ </section>
+</dialog>
+<dialog id="review"><button id="cancelReview" data-i="x" title="关闭"></button><h2 id="reviewTitle"></h2><div id="paperList"></div><p id="reviewStatus"></p><button class="primary" id="confirmSubmit">确认提交</button></dialog>
+<dialog id="wakePicker" aria-labelledby="wakeTitle">
+ <button id="closeWake" data-i="x" title="关闭"></button>
+ <h2 id="wakeTitle">绑定 Codex 会话</h2>
+ <p id="wakeTarget"></p>
+ <input id="threadSearch" type="search" placeholder="搜索标题，或粘贴 Codex 会话链接、线程 ID" maxlength="256" aria-label="搜索本机 Codex 会话" autocomplete="off">
+ <div id="threadChoices" aria-label="本机 Codex 会话"></div>
+ <div class="wakeOptions">
+  <label for="wakeMethod">投递方式</label>
+  <select id="wakeMethod" aria-describedby="wakeHelp">
+   <option value="resume">自动续接 · Codex CLI</option>
+   <option value="queue">原生排队 · codex queue</option>
+   <option value="listen">仅原会话监听</option>
+  </select>
+  <p id="wakeHelp"></p>
+  <label id="transferOption" hidden>
+   <input type="checkbox" id="wakeTransfer">
+   <span><b id="transferTitle"></b><small>沿用这份提交的原始快照。未勾选的旧稿只保留，不重发。</small></span>
+  </label>
+  <label id="openDesktopOption" hidden>
+   <input type="checkbox" id="wakeOpenDesktop">
+   <span>20 秒后仍在排队时，尝试在电脑打开原会话<small>仅 Windows，可能把 Codex 切到前台。仅对下方授权设备生效。</small></span>
+  </label>
+  <label for="wakeScope">允许投递给原会话的设备</label>
+  <select id="wakeScope">
+   <option value="paired">电脑和全部配对设备（含外网）</option>
+   <option value="granted">电脑和已「允许提问」的设备</option>
+  </select>
+  <p>原会话处理手稿会使用电脑账号额度，回复对工作区内所有设备可见。只授权可信设备。</p>
+ </div>
+ <small id="wakeNotice" role="status"></small>
+ <div class="wakeActions">
+  <button id="wakeRemove">解除绑定</button>
+  <button class="primary" id="wakeBind" disabled>绑定并开启唤醒</button>
+ </div>
+</dialog>
+<dialog id="listenerDialog" aria-labelledby="listenerTitle">
+ <button id="closeListener" data-i="x" title="关闭"></button>
+ <h2 id="listenerTitle">原会话监听</h2>
+ <div class="listenerTarget"><b id="listenerName"></b><span id="listenerState" role="status"></span></div>
+ <p id="listenerHelp"></p>
+ <label class="standbyPeriod">空闲多久后停止监听
+  <select id="listenerTimeout">
+   <option value="1800">30 分钟</option>
+   <option value="7200">2 小时</option>
+   <option value="28800">8 小时</option>
+  </select>
+ </label>
+ <div class="listenerActions">
+  <button class="primary" id="copyListenerPrompt"><i data-i="copy"></i>复制监听提示词</button>
+  <a id="listenerThread" hidden>打开原会话 ↗</a>
+ </div>
+ <small id="listenerFeedback" role="status"></small>
+ <details id="listenerPreview"><summary>查看提示词</summary>
+  <textarea id="listenerPrompt" readonly aria-label="监听提示词"></textarea>
+ </details>
+ <p class="listenerNote">等待程序只查本机收件箱。回答会使用 Agent 额度。发出提示词后，请保持会话可运行。停止或超时后可重新粘贴启动。</p>
+</dialog>
+<dialog id="connections" aria-labelledby="connectionTitle">
+ <button id="closeConnections" data-i="x" title="关闭"></button>
+ <h2 id="connectionTitle">连接与协作</h2>
+ <div id="connectionCourse"></div>
+ <div id="connectionTabs"></div>
+ <div id="connectionContent"></div>
+ <div id="connectionInfo" role="status"></div>
+</dialog>
+<dialog id="pageManager" aria-labelledby="pagesTitle">
+ <div class="pageHeading"><div><h2 id="pagesTitle">页面管理</h2><p id="pageContext"></p></div><button id="closePages" data-i="x" title="关闭"></button></div>
+ <div id="pageBrowser">
+  <div class="pageActions">
+   <button id="newPage" class="primary" data-i="plus">新建页面</button>
+   <button id="importPage" data-i="notebook">从自由画板复制</button>
+   <button id="trashed" data-i="trash-2"></button>
+  </div>
+  <div id="pageTiles"></div>
+  <div id="pageBatches"><button id="earlier" data-i="chevron-left" title="上一组"></button><span id="pageRange"></span><button id="later" data-i="chevron-right" title="下一组"></button></div>
+ </div>
+ <div id="inkPicker" hidden>
+  <div id="inkSurface"></div>
+  <div class="pageActions">
+   <button id="backToPages" data-i="arrow-left">返回</button>
+   <button id="clearBox">重选</button>
+   <button id="addInk" class="primary" disabled>带入笔迹</button>
+  </div>
+ </div>
+ <form id="paperForm" hidden>
+  <div id="sizeSketch" hidden>
+   <div id="sizeSheet"><div id="originalSheet"></div></div>
+  </div>
+  <div id="growPaper" hidden>
+   <button type="button" id="growRight" data-i="move-right">向右扩展</button>
+   <button type="button" id="growDown" data-i="move-down">向下扩展</button>
+  </div>
+  <label id="nameField">页面名称<input id="pageName" placeholder="未命名" maxlength="60" autocomplete="off"></label>
+  <div class="sizeOptions">
+   <button type="button" id="workspaceSize">默认</button><button type="button" id="landscape">横向</button><button type="button" id="portrait">纵向</button><button type="button" id="squareSize">方形</button>
+  </div>
+  <div class="pageDims">
+   <label>宽度 · px<input id="paperWidth" type="number" min="320" max="4096" required inputmode="numeric"></label>
+   <button type="button" id="swapSize" data-i="arrow-left-right" title="互换宽高"></button>
+   <label>高度 · px<input id="paperHeight" type="number" min="320" max="4096" required inputmode="numeric"></label>
+   <div class="sizePreview"><span id="paperShape"></span></div>
+  </div>
+  <label class="defaultChoice"><input type="checkbox" id="useDefault">设为这个工作区的新页默认尺寸</label>
+  <p id="sizeHint" aria-live="polite"></p>
+  <div class="pageActions"><button type="button" id="continueCanvas" data-i="plus" hidden>按此尺寸续页</button><button type="button" id="cancelPaper">返回</button><button id="savePaper" class="primary" type="submit">完成</button></div>
+ </form>
+ <div id="pageInfo" role="status"></div>
+</dialog>
+<div id="anchorLayer">
+ <svg id="association" aria-hidden="true"><path/><path/></svg>
+ <div class="aBar" id="messageTools" role="group" aria-label="会话选区，长按拖拽关联" hidden>
+  <button class="aGrip" title="引用到下一条消息并固定锚点 · 长按拖拽关联"><i data-i="grip-vertical"></i>引用</button>
+  <button id="joinText" class="joinDraft" data-i="link-2" title="关联选区">关联</button>
+  <em></em><button id="copyText" data-i="copy" title="复制原文"></button>
+  <button id="separate" class="selectedText" title="独立手稿" aria-label="独立手稿" data-i="notebook-pen"></button>
+  <button class="closeBar" title="取消选择" data-i="x"></button>
+ </div>
+ <div class="aBar" id="inkTools" role="group" aria-label="画板选区，长按拖拽关联" hidden>
+  <button class="aGrip" title="固定锚点 · 长按拖拽关联"><i data-i="grip-vertical"></i>固定锚点</button>
+  <button id="joinInk" class="joinDraft" data-i="link-2" title="关联选区">关联</button>
+  <em></em><button id="copyInk" title="复制笔迹" data-i="copy"></button>
+  <button id="deleteInk" title="删除所选笔迹" data-i="trash-2"></button>
+  <button class="closeBar" title="取消选择" data-i="x"></button>
+ </div>
+ <div id="anchorPins"></div>
+ <button id="edgePin" title="定位原文" hidden><i data-i="arrow-up"></i></button>
+ <section id="anchorPop" role="dialog" aria-label="管理关联" hidden></section>
+</div>
+<dialog id="anchorRemoval" aria-labelledby="removeTitle" aria-describedby="removeNote">
+ <h2 id="removeTitle"></h2>
+ <p id="removeNote"></p>
+ <div class="aActions"><button id="abortDropAnchors">取消</button><button id="confirmDropAnchors">删除</button></div>
+</dialog>
+<dialog id="anchorsDialog" aria-labelledby="anchorsTitle"><button id="closeAnchors" data-i="x" title="关闭"></button><h2 id="anchorsTitle">锚点与关联</h2><div id="anchorsContent"></div></dialog>
+<div role="status" id="toast" hidden></div>
+<script src="/draw.js"></script><script src="/math.js"></script><script src="/md.js"></script><script src="/clean.js"></script><script src="/study.js"></script><script src="/connections.js"></script><script src="/pages.js"></script><script src="/selection.js"></script><script src="/lasso.js"></script><script src="/motion.js"></script><script src="/anchors.js"></script><script src="/pairing.js"></script><script src="/app.js"></script></body></html>

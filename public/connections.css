@@ -1,0 +1,171 @@
+#status{display:flex;align-items:center;gap:5px;min-height:36px;margin-right:0;position:relative;padding:0 10px}
+#status:before{margin:0 3px 0 0;flex:none}
+#status i{width:15px;height:15px}
+#status.newArt:after{position:absolute;right:2px;top:4px;content:'';width:7px;height:7px;border-radius:50%;background:#dc774d}
+#connections{width:min(520px,95vw);padding:22px;text-align:left;max-height:90dvh;box-shadow:0 20px 80px #14332c25}
+#connections h2{margin:0 36px 4px 0}
+#closeConnections{position:absolute;top:14px;right:14px}
+#connectionCourse{color:var(--muted);overflow-wrap:anywhere}
+#connectionTabs,.manageActions,.participant{display:flex;align-items:center;gap:8px}
+#connectionTabs{margin:16px 0 20px;border-radius:12px;background:#eff4f1;padding:4px;gap:3px}
+#connectionTabs button{flex:1;color:var(--muted)}
+#connectionTabs [aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 4px #1e453915;font-weight:600}
+#connectionContent h3{font-size:13px;font-weight:500;color:var(--muted);margin:0 0 5px}
+.participant{padding:13px 0;border-bottom:1px solid var(--line);gap:12px}
+.participantIcon{display:grid;place-items:center;width:38px;height:38px;flex:none;background:var(--wash);color:var(--green);border-radius:12px}
+.participant div:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.participant small{display:block;margin:3px 0 0}
+.participant button,.manageActions button:not(.primary){background:var(--wash);font-size:13px;color:var(--green);padding:0 12px}
+.participant button.danger,.manageActions .danger:not(.primary){background:#fff2f0;color:#a13d32}
+#connections select{border:1px solid var(--line);border-radius:8px;background:white;padding:7px;font-size:13px}
+.manageActions{margin:16px 0 10px;flex-wrap:wrap}
+#connections p{margin:12px 0 0}
+#connections details{margin-top:18px;padding:14px;background:#f6f9f7;border-radius:12px}
+#connections summary{cursor:pointer;font-weight:600}
+#connections code{display:block;margin-top:12px;overflow-wrap:anywhere}
+#connectionInfo:not(:empty){font-size:13px;margin-top:10px;color:var(--green)}
+@media(max-width:680px){
+ #status{min-width:30px;gap:0;padding:0 4px}
+ #status i{width:12px}
+ #connections{padding:15px}
+ .participant{gap:7px}
+ .participantIcon{width:30px;height:30px}
+}
+/* Keep scroll controls quiet but reachable on pointer and touch devices. */
+dialog,#threadChoices{overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9dbeb4 transparent}
+@supports selector(::-webkit-scrollbar){
+ dialog,#threadChoices{scrollbar-width:auto;scrollbar-color:auto}
+ :is(dialog,#threadChoices)::-webkit-scrollbar{width:10px;height:10px}
+ :is(dialog,#threadChoices)::-webkit-scrollbar-track{background:transparent;margin-block:16px}
+ :is(dialog,#threadChoices)::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:20px;background:#adc9c0;padding:0;background-clip:padding-box}
+ :is(dialog,#threadChoices)::-webkit-scrollbar-thumb:hover{background-color:#6b9d8d}
+ :is(dialog,#threadChoices)::-webkit-scrollbar-thumb:active{background-color:var(--green)}
+ :is(dialog,#threadChoices)::-webkit-scrollbar-button{display:none;width:0;height:0}
+}
+#pairDialog{width:min(414px,94vw);max-height:92vh;max-height:92dvh;padding:0 20px 20px;overflow-y:auto;box-shadow:0 18px 76px #102d2933;scroll-padding-top:64px}
+.pairHeading{position:sticky;top:0;z-index:1;background:white;padding:18px 0 14px}
+#pairTitle{margin:0}
+#pairDialog #dismiss{right:-6px;top:11px}
+#pairTabs{border-radius:13px;display:flex;gap:4px;background:#edf3f0;padding:4px;margin-bottom:16px}
+#pairTabs button{flex:1;color:#58716a;min-height:38px}
+#pairTabs button[aria-pressed=true]{background:white;color:var(--green);box-shadow:var(--float);font-weight:600}
+#pairDialog select{max-width:100%;border:1px solid var(--line);background:white;padding:10px;border-radius:10px}
+#internetProvider,#internetPair button{width:100%;min-height:42px}
+#internetInfo{color:var(--green);margin:10px 0 0}
+#internetInfo:empty{display:none}
+#internetInfo.warning{color:#ac492a}
+#pairDialog #internetQR{width:min(228px,34vh);margin:4px auto}
+#internetAddress{overflow-wrap:anywhere;display:block;margin:0 0 10px}
+#internetPair .pairNote{background:var(--wash);border-radius:13px;padding:13px 15px;text-align:left;margin:13px 0}
+#internetPair .pairNote p{margin-bottom:0;color:#4d675f}
+#closeInternet{background:#fff1ed;color:#9d3824}
+#pair.sharing{background:#156953}
+#pair.sharing:before{content:"";background:#83e5b6;width:7px;height:7px;border-radius:50%}
+#pair.sharing i{display:none}
+@media(max-width:410px){#pair.sharing i{display:block}#pair.sharing:before{display:none}}
+.deviceActions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.deviceActions .quickAccess[aria-pressed=true]{background:var(--active);box-shadow:inset 0 0 0 1px #94c9b9}
+@media(max-width:480px){.deviceActions{flex-direction:column}}
+.agentActions{display:grid;gap:6px;justify-items:stretch}
+.agentActions .copyInbox{padding:0 8px;min-height:32px}
+/* Pairing by address. Keep invitations and their credentials in the host dialog. */
+#pairDialog .pairCredentials{margin:13px 0 8px;text-align:left;background:#f0f7f4;border-radius:14px;padding:0 15px}
+.pairCredentials>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px 0}
+.pairCredentials>div+div{border-top:1px solid #d8e9e1}
+.pairCredentials small{grid-column:1;margin:0}
+.pairCredentials strong{grid-column:1;font-size:19px;color:var(--green);font-weight:600;user-select:all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#pairDialog #copyAddress{grid-column:2;grid-row:1/3;color:var(--green);background:white}
+#lanPassword:not(.fixed),#internetPassword{letter-spacing:.14em;font-size:23px}
+#pairDialog #internetAddress{font-size:15px;margin:0}
+#pairDialog .passwordActions{display:flex;justify-content:space-between;gap:6px}
+#pairDialog .passwordActions button:not(.primary){color:var(--green);font-size:13px}
+#pairDialog .passwordActions i{width:16px;height:16px}
+#pairDialog details{margin-top:10px;font-size:13px}
+#pairDialog summary{cursor:pointer;color:var(--green);padding:12px 0;border-block:1px solid var(--line)}
+#pairDialog .pairTip,#passwordSettings p,#gateHelp{font-size:12px;line-height:1.6;text-align:left}
+#passwordSettings{text-align:left;padding-top:10px}
+#passwordSettings input{display:block;width:100%;padding:10px;margin:7px 0;border:1px solid var(--line);border-radius:10px;background:white}
+#passwordStatus:empty,#passwordError:empty{display:none}
+#passwordStatus{font-size:13px;color:var(--green)}
+#passwordError,#passwordStatus.warning{color:#a33e2e}
+#passwordGate{width:min(388px,92vw);max-height:94dvh;padding:30px;box-shadow:0 22px 80px #134f4021}
+#passwordGate[open]::backdrop{animation:none;background:radial-gradient(#dce9e2 1px,transparent 1.2px) 0 0/22px 22px,#f4f8f5}
+.gateBrand{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:700;font-size:22px;letter-spacing:-.6px}
+#gateTitle{font-size:20px;margin:26px 0 7px}
+#gateHost{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--muted);overflow-wrap:anywhere}
+#gateHost i,#showPassword i{width:17px;height:17px}
+#joinBoard{text-align:left;margin-top:24px}
+#joinBoard label,#passwordSettings label{font-size:13px;font-weight:600}
+.passwordInput{display:flex;align-items:center;border-radius:12px;border:1px solid #cfddd6;padding:4px 6px 4px 14px;margin:7px 0}
+.passwordInput:focus-within{border-color:var(--green);box-shadow:0 0 0 3px #12645612}
+#boardPassword{font-size:17px;flex:1;outline:none;border:0;line-height:38px;background:transparent}
+#boardPassword[inputmode=numeric]:not(:placeholder-shown){letter-spacing:3px}
+#showPassword{color:var(--muted)}
+#joinButton{width:100%;min-height:46px;margin:14px 0 9px;border-radius:12px;font-weight:600}
+#gateHelp{margin:6px 0 0}
+/* Thread titles and IDs only appear inside the desktop picker. */
+#connections .manageWake{min-height:32px;padding:0 10px}
+.participant .wakeBadge{color:var(--green);line-height:1.5}
+.wakeBadge span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wakePicker{width:min(510px,95vw);max-height:92dvh;padding:22px;text-align:left;box-shadow:0 20px 80px #14332c25}
+#wakePicker h2{margin:0 44px 4px 0;font-size:20px}
+#closeWake{position:absolute;right:14px;top:14px}
+#wakeTarget{margin:4px 0 14px;overflow-wrap:anywhere}
+#threadSearch,#wakeScope,#wakeMethod{width:100%;box-sizing:border-box;min-height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;color:inherit;padding:8px 10px;font:inherit;font-size:14px}
+#threadSearch:focus,#wakeScope:focus,#wakeMethod:focus{outline:2px solid #8bc6b8;outline-offset:1px}
+#threadChoices{margin:10px -3px 14px;padding:2px 3px;height:clamp(112px,27dvh,300px);overflow:auto;overscroll-behavior:contain}
+#threadChoices button{width:100%}
+#threadChoices .threadChoice{display:block;position:relative;text-align:left;padding:10px 32px 10px 12px;border-radius:12px;margin-bottom:3px;font-size:14px}
+.threadChoice b,.threadChoice small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.threadChoice small{margin-top:4px;font-size:12px}
+#wakePicker .threadLink{display:block;margin-top:4px;white-space:normal;overflow-wrap:anywhere;line-height:1.5;color:var(--muted);font-size:12px;font-family:Consolas,"Courier New",monospace;font-variant-ligatures:none}
+#wakePicker .threadLink strong{color:var(--green);font-weight:700}
+#wakeTarget .threadLink{user-select:text}
+.threadBadge{display:inline-block;padding:2px 6px;margin-right:7px;color:var(--green);background:#e5f4ef;border-radius:5px;font-weight:600}
+@media(max-width:480px){#wakePicker{padding:18px 14px}#wakePicker .threadLink{font-size:11px}}
+#threadChoices .threadChoice[aria-pressed=true]{background:var(--active);color:var(--green);box-shadow:inset 0 0 0 1px #98cbbe}
+.threadChoice[aria-pressed=true]:after{content:"✓";position:absolute;right:14px;top:19px;font-weight:600}
+.wakeOptions{border-top:1px solid var(--line);padding-top:12px}
+.wakeOptions label{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
+.wakeOptions p{font-size:13px;line-height:1.6;margin:8px 0}
+#wakeNotice{color:#995416}
+.wakeActions{display:flex;gap:10px;align-items:center;margin-top:14px;justify-content:flex-end}
+.wakeActions button{min-height:40px}
+#wakeRemove{margin-right:auto;color:#a13d32}
+.dispatch .wakeError{margin-top:6px;color:#994919;font-size:13px;overflow-wrap:anywhere}
+.dispatch .wakeError button{color:var(--green);font-size:13px;margin-left:4px}
+.dispatch .delivery.reading:before{content:"";display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px;margin:0 6px 1px 0;animation:reading 1.25s ease-in-out infinite alternate}
+@keyframes reading{to{opacity:.3;transform:scale(.7)}}
+@media(prefers-reduced-motion:reduce){.dispatch .delivery.reading:before{animation:none}}
+#connectionContent .newWake{margin-top:12px;font-size:14px;color:var(--green);background:var(--wash);width:100%;gap:6px}
+#listenerDialog{width:min(454px,94vw);max-height:90dvh;padding:24px;text-align:left;box-shadow:0 20px 80px #14332c25}
+#listenerTitle{margin:0 42px 18px 0;font-size:20px}
+#closeListener{position:absolute;right:14px;top:14px}
+.listenerTarget,.listenerActions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.listenerTarget{background:var(--wash);border-radius:12px;padding:12px 14px;color:var(--green);overflow-wrap:anywhere}
+#listenerState{font-size:13px;color:var(--muted)}
+#listenerState:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#92a29c;margin:0 6px 1px 0}
+#listenerState.online:before{background:#21a27b;box-shadow:0 0 0 3px #21a27b19}
+#listenerDialog p{font-size:14px;line-height:1.65;margin:14px 0}
+#listenerDialog .listenerNote{font-size:13px;color:var(--muted);margin:10px 0 0}
+#listenerDialog button.primary{padding:0 16px;min-height:42px;gap:7px;flex:1}
+#listenerThread,#listenerFeedback{color:var(--green);font-size:14px}
+#listenerThread{padding:10px 6px;text-decoration:none}
+#listenerFeedback:not(:empty){display:block;margin-top:10px}
+#listenerPreview{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:14px}
+#listenerPreview summary{cursor:pointer;color:var(--green)}
+#listenerPrompt{box-sizing:border-box;width:100%;height:clamp(128px,26dvh,300px);border:1px solid var(--line);border-radius:10px;resize:vertical;background:var(--wash);color:inherit;font:inherit;font-size:13px;line-height:1.65;padding:12px;margin-top:10px;scrollbar-color:#a8c7be transparent;scrollbar-width:thin;overscroll-behavior:contain}
+.dispatch .wakeWait{display:block;line-height:1.55;color:var(--muted);font-size:13px;margin-top:6px}
+.dispatch button.setupListener{font-size:13px;color:var(--green);padding:0;margin:4px 0 0;min-height:31px;font-weight:600}
+.standbyPeriod{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;margin:0 0 16px}
+#listenerTimeout{padding:7px 10px;background:#fff;border-radius:9px;border:1px solid var(--line);font:inherit;color:var(--green)}
+#wakeHelp{margin:7px 0 13px;font-size:13px;line-height:1.55;color:var(--green)}
+#threadChoices:has(.threadChoice:only-child){height:auto;max-height:26dvh}
+#wakePicker{scrollbar-width:thin;scrollbar-color:#b7d0c6 transparent}
+:is(#openDesktopOption,#transferOption):not([hidden]){display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin:6px 0 14px;padding:10px 12px;border-radius:10px;background:var(--wash);color:var(--green);line-height:1.5}
+:is(#openDesktopOption,#transferOption)[hidden]{display:none}
+#wakeOpenDesktop,#wakeTransfer{accent-color:var(--green);width:17px;height:17px;flex:none;margin:2px 0}
+:is(#openDesktopOption,#transferOption) small{display:block;margin-top:3px;color:var(--muted);font-size:12px}
+#wakePicker:has(:is(#openDesktopOption,#transferOption):not([hidden])) #threadChoices{height:clamp(110px,18dvh,180px)}
+#wakePicker:has(#transferOption:not([hidden])) #threadChoices{height:clamp(92px,12dvh,124px)}
+#wakePicker:has(#transferOption:not([hidden])) #transferOption{margin-bottom:6px}

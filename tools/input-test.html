@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CoInk 键鼠测试</title>
+<style>body{margin:6vh auto;padding:0 5%;max-width:920px;background:#f3f6f5;color:#203932;font:17px/1.6 "Microsoft YaHei",sans-serif}small{color:#28695a}h1{font-size:28px}section{background:white;border-radius:16px;padding:20px}#pad{padding:40px 10px;border:2px dashed #278575;border-radius:10px;text-align:center;user-select:none;touch-action:none}ul{display:flex;gap:10px;flex-wrap:wrap;padding:0}li,button{list-style:none;border-radius:8px;background:#e9edeb;padding:8px 12px}li.ok{background:#c3f3dd;color:#134a39}li.ok:before{content:"✓ "}button{font:inherit;background:#146655;color:white;border:none;cursor:pointer}</style>
+<small>CoInk　/　Windows 端本地测试</small><h1>远程鼠标和键盘</h1>
+<section>先把指针移出虚线框，再不按键移入。接着在框内右击、滚动和按住左键拖动。
+<ul><li id="hover">无按键移动</li><li id="right">右键</li><li id="wheel">滚轮</li><li id="drag">左键拖动</li></ul>
+<div id="pad">在这里测试鼠标</div>
+<p>单击框内，再依次按左右 Ctrl、F8、Win。若开始菜单弹出，说明 Windows 已响应 Win，即使下方没有亮起。</p>
+<ul><li id="ControlLeft">左 Ctrl</li><li id="ControlRight">右 Ctrl</li><li id="F8">F8</li><li id="MetaLeft">左 Win</li><li id="MetaRight">右 Win</li></ul>
+<button onclick="location.reload()">重新测试</button></section>
+<p><small>只在当前页显示测试结果，不保存或上传。浏览器可能收不到系统保留的按键。这里反映的是远程端最终收到的事件，无法识别原始设备。</small></p>
+<script>
+const pad=document.querySelector('#pad'),mark=id=>document.getElementById(id).classList.add('ok')
+pad.onpointermove=e=>{if(e.pointerType==='mouse'&&!e.buttons)mark('hover');if(e.buttons&1)mark('drag');pad.textContent='指针坐标　'+e.clientX+' × '+e.clientY}
+pad.onpointerdown=e=>{if(e.button===2)mark('right')}
+pad.oncontextmenu=e=>e.preventDefault()
+pad.addEventListener('wheel',e=>{e.preventDefault();mark('wheel')},{passive:false})
+window.onkeydown=e=>{if(['ControlLeft','ControlRight','MetaLeft','MetaRight','F8'].includes(e.code))mark(e.code)}
+</script></html>
